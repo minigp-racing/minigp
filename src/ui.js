@@ -1249,7 +1249,7 @@ function goQualiOrRace(){ // del fin de semana: tras los libres
 }
 function beginSession(r){
   R=r;attract=false;paused=false;particles.length=0;CONF.length=0;LENS.length=0;GOUGES.length=0;HLT.clips=[];HLT.pending=[];HLT.last={};HLT.pos=null;HLT.ahead=null;ui.hlPlay=null;RB.buf.length=0;R.steerCfg={gain:settings.steerSens,rate:settings.steerRate};
-  Object.assign(ui,{celebT:null,qFast:0,qSkip:false,qFlyT:null,rv:null,qEnding:false,tele:null,resultsShown:false,endT:null,hudT:0,resT:0,msgT:0,record:loadRecord(R.tr.ti),recW0:0,pointsDone:false});
+  Object.assign(ui,{celebT:null,qFast:0,qSkip:false,qFlyT:null,qBackT:null,rv:null,qEnding:false,tele:null,resultsShown:false,endT:null,hudT:0,resT:0,msgT:0,record:loadRecord(R.tr.ti),recW0:0,pointsDone:false});
   cam.x=R.player.x;cam.y=R.player.y;cam.rot=-R.player.a-Math.PI/2;$('teleBox').innerHTML='';$('results').querySelector('.card').classList.remove('wide');
   showOnly(null);showHud(true);$('msg').style.display='none';
 }
@@ -1278,6 +1278,20 @@ function startPractice(){
   flash('Entrenamientos libres',EV.weekend?'Rueda lo que quieras · P → ir a la clasificación':'Sin límite de vueltas · P → salir',3);
 }
 // antes de la carrera: previsión del tiempo para toda la carrera, neumático y litros exactos de gasolina
+/* v80: mapa de lluvia como imagen para los paneles (garaje de la clasificación y estrategia de carrera).
+   tAt = segundos de la sesión que se dibujan; si es futuro, sin las sorpresas que el radar aún no ve (Wt.fc). */
+function rainMapImg(Wt,tr,tAt,S){S=S||120;const t0=Wt.t,fc0=Wt.fc;if(tAt>t0+1)Wt.fc=t0;Wt.t=tAt;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<tr.N;i+=4){x0=Math.min(x0,tr.xs[i]);x1=Math.max(x1,tr.xs[i]);y0=Math.min(y0,tr.ys[i]);y1=Math.max(y1,tr.ys[i]);}
+  const mx=(x0+x1)/2,my=(y0+y1)/2,span=Math.max(x1-x0,y1-y0)*1.8,n=36,g0=document.createElement('canvas');g0.width=g0.height=n;const g=g0.getContext('2d'),im=g.createImageData(n,n);let wetTrack=0,k2=0;
+  try{for(let j=0;j<n;j++)for(let i=0;i<n;i++){const c=rainColor(rainAt(Wt,mx+(i/(n-1)-0.5)*span,my+(j/(n-1)-0.5)*span,1)),k=(j*n+i)*4;im.data[k]=c[0];im.data[k+1]=c[1];im.data[k+2]=c[2];im.data[k+3]=c[3];}
+    for(let i=0;i<tr.N;i+=20){if(rainAt(Wt,tr.xs[i],tr.ys[i])>0.25)wetTrack++;k2++;}}
+  finally{Wt.t=t0;Wt.fc=fc0;}
+  g.putImageData(im,0,0);const cv2=document.createElement('canvas');cv2.width=cv2.height=S;const c=cv2.getContext('2d');
+  c.fillStyle='#0b1a33';c.beginPath();c.arc(S/2,S/2,S/2,0,Math.PI*2);c.fill();c.save();c.clip();c.imageSmoothingEnabled=true;c.drawImage(g0,0,0,S,S);
+  const sc=S/span;c.translate(S/2,S/2);c.scale(sc,sc);c.translate(-mx,-my);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2.4/sc;c.beginPath();c.moveTo(tr.xs[0],tr.ys[0]);for(let i=4;i<tr.N;i+=4)c.lineTo(tr.xs[i],tr.ys[i]);c.closePath();c.stroke();c.restore();
+  c.strokeStyle='rgba(143,208,255,.35)';for(const q of [0.33,0.66,1]){c.beginPath();c.arc(S/2,S/2,S/2*q-0.5,0,Math.PI*2);c.stroke();}
+  return {url:cv2.toDataURL(),wet:k2?wetTrack/k2:0};}
+function rainMapsHtml(Wt,tr,tNow,steps){return '<div class="rmaps">'+steps.map(([dt,lb])=>{const m=rainMapImg(Wt,tr,tNow+dt,120);return '<figure><img src="'+m.url+'" width="120" height="120" alt=""><figcaption>'+lb+'<br><small>'+(m.wet<0.03?'pista seca':Math.round(m.wet*100)+' % de la pista con lluvia')+'</small></figcaption></figure>';}).join('')+'</div>';}
 function preRace(){
   const tr=R&&R.tr&&R.tr.ti===EV.track?R.tr:buildTrack(EV.track),dur=EV.est.lap*EV.laps*1.05;
   let fc=[];if(EV.weather!=='dry'){const Wt=makeWeather(tr,EV.weather,EV.seed+1);
@@ -1291,7 +1305,7 @@ function preRace(){
   const sum=!fc.length?'☀ Seco toda la carrera.':firstRain<0?'☁ Nubes, pero lo más probable es que no llueva (máx. '+Math.round(pk*100)+' % de la pista).':firstRain===0?'🌧 Salida con lluvia en '+Math.round(fc[0]*100)+' % de la pista.':'🌦 Probable lluvia hacia la vuelta '+Math.max(1,Math.round(firstRain/fc.length*EV.laps))+' (hasta '+Math.round(pk*100)+' % de la pista).';
   const ticks=Array.from({length:EV.laps+1},(_,i)=>`<span style="position:absolute;left:${i/EV.laps*100}%;transform:translateX(-50%)">${i===0?'salida':i}</span>`).filter((_,i)=>EV.laps<=20||i%5===0).join('');
   $('preBody').innerHTML=`<h2>Estrategia de carrera</h2><div class="hint">${TRACKS[EV.track].name} · ${EV.laps} vueltas · gasolina ~${fpl.toFixed(1)} L/vuelta</div>
-   <div class="sec"><h3>Previsión del tiempo</h3><div style="font-size:15px;margin-bottom:8px">${sum}</div>
+   <div class="sec"><h3>Previsión del tiempo</h3><div style="font-size:15px;margin-bottom:8px">${sum}</div>${(()=>{if(EV.weather==='dry')return '';try{const Wt=makeWeather(tr,EV.weather,EV.seed+1),L=EV.est.lap*EV.laps;return rainMapsHtml(Wt,tr,0,[[0,'Salida'],[L*0.33,'Vuelta '+Math.max(1,Math.round(EV.laps*0.33))],[L*0.66,'Vuelta '+Math.max(1,Math.round(EV.laps*0.66))]]);}catch(e){return '';}})()}
     <div style="display:flex;height:26px;border-radius:6px;overflow:hidden;border:1px solid var(--line)">${bar}</div>
     <div style="position:relative;height:16px;font-size:10px;opacity:.6;margin-top:3px">${ticks}</div>
     <div class="hint">Barra = parte de la pista con lluvia durante la carrera (azul débil → violeta fuerte). Es una previsión: puede cambiar.</div></div>
@@ -1414,6 +1428,7 @@ function paceHtml(){const p=R.player,tr=R.tr,N=tr.N;if(!p.msBest)return '';const
 function setPaused(v){
   if(attract||!R||ui.resultsShown)return;if(ui.statPause||ui.info){infoClose();if(!v)return;}paused=v;showOnly(v?'pause':null);if(v){$('pauseKeys').classList.toggle('hidden',document.body.classList.contains('touch'));$('pauseMain').classList.remove('hidden');$('pauseOpts').classList.add('hidden');$('steerAdjPause').innerHTML=steerAdjHtml()+(R.steerMode==='sim'?'':'<div class="hint">Estás en modo Arcade: estas sensibilidades se usan en Simulación.</div>');$('stratPause').innerHTML=strategyHtml();try{pauseInfoFill();}catch(e){}}
   {const p=R.player,ok=R.mode==='race'&&R.phase==='race'&&p&&!p.dnf&&!p.finished&&!attract;$('retire1').classList.toggle('hidden',!ok);$('retire1').textContent='Retirarse';ui.retArm=false;} /* v77 */
+  {const p=R.player,L=R.liveQ,ok=!!(L&&p&&!p.pit&&!L.flag&&!p.dnf&&!attract);$('qback1').classList.toggle('hidden',!ok);if(ok)$('qback1').textContent='↩ Volver al garaje (−'+Math.round(qBackTime(R,p))+' s)';}
   $('endq').classList.toggle('hidden',R.mode!=='quali'||(!!R.practice&&!EV.weekend));
   $('endq').textContent=R.practice?(EV.quali?'Ir a la clasificación':'Ir a la carrera'):'Terminar clasificación';
   $('tomenu1').textContent=EV.champ?'Salir (no puntúa)':'Menú';
@@ -1459,6 +1474,7 @@ function standingsHtml(){const p=R.player;
 function restartSession(){if(!EV)return;if(R.practice)startPractice();else if(R.mode==='quali')startQuali();else startRace(); /* v78: vuelve a la pantalla de estrategia (neumático y gasolina) */}
 $('resume').onclick=()=>setPaused(false);
 $('restart1').onclick=restartSession;
+$('qback1').onclick=()=>{if(!R||!R.liveQ)return;const p=R.player,L=R.liveQ;if(p.pit||L.flag)return;const dt=qBackTime(R,p);qBackToGarage(R,p);ui.qBackT=L.t+dt;ui.qFast=0;setPaused(false);flash('Vuelves al garaje','La sesión avanza '+Math.round(dt)+' s: lo que tardarías en llegar conduciendo',2.5);};
 /* v77: retirarse de la carrera (dos toques: el primero pide confirmación). Cuenta como abandono; el resto de la carrera se simula y salen los resultados */
 $('retire1').onclick=()=>{if(!R||R.mode!=='race')return;const p=R.player;if(p.dnf||p.finished)return;
   if(!ui.retArm){ui.retArm=true;$('retire1').textContent='¿Seguro? Toca otra vez';return;}
@@ -1533,7 +1549,7 @@ function openPitMenu(){
   $('pitmenu').classList.remove('hidden');}
 // v45: panel del garaje en la clasificación en directo: tiempo que queda, tu posición, neumático, salir y acelerar el reloj
 function garageUpdate(){
-  let el=$('garage');const p=R&&R.player,L=R&&R.liveQ,show=!!(L&&p&&p.pit==='service'&&!L.end&&!ui.resultsShown&&!ui.qSkip&&ui.qFlyT==null);
+  let el=$('garage');const p=R&&R.player,L=R&&R.liveQ,show=!!(L&&p&&p.pit==='service'&&!L.end&&!ui.resultsShown&&!ui.qSkip&&ui.qFlyT==null&&ui.qBackT==null);
   if(!el){el=document.createElement('div');el.id='garage';$('hud').appendChild(el);
     el.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||!R||!R.liveQ)return;e.preventDefault();const p=R.player;
       if(b.dataset.gc){ui.gComp=b.dataset.gc;p.nextCompound=ui.gComp;}
@@ -1552,6 +1568,7 @@ function garageUpdate(){
     return sep+'<div class="twr'+(x.e.isPlayer?' me':'')+(i===cut&&cut<n?' cut':'')+'"><span class="n">'+(i+1)+'</span><i style="background:'+x.e.color+'"></i><span class="a">'+esc(x.e.isPlayer?'Tú':x.e.name)+'</span><span class="g">'+(isFinite(x.t)?fmt(x.t):'—')+'</span></div>';}).join('')+'</div>';
   const gh='<div class="gcard"><div class="gctl"><div class="gh">🔧 En el garaje · '+(L.flag?'sesión terminada':'quedan <b>'+Math.floor(rem/60)+':'+String(Math.floor(rem%60)).padStart(2,'0')+'</b>')+'</div>'
     +'<div class="gs">'+(p.bestLap?'P'+pos+' de '+n+' ':n+' coches ')+(p.bestLap?'· '+fmt(p.bestLap)+' ':'· sin tiempo ')+(EV&&EV.qfmt&&EV.qs<2?'· '+zone:'')+' · '+wtxt+'</div>'
+    +(R.weather&&R.weather.type!=='dry'?(()=>{if(!ui.gRad||ui.gRadR!==R||R.t-ui.gRadT>5){ui.gRadR=R;ui.gRadT=R.t;ui.gRad=rainMapsHtml(R.weather,R.tr,R.weather.t,[[0,'Ahora'],[120,'En 2 min'],[300,'En 5 min']]);}return ui.gRad;})():'')
     +'<div class="gt">'+['S','M','H','I','W'].map(tc).join('')+'</div>'
     +'<div class="gb"><button class="go" id="gOut"'+(L.flag?' disabled':'')+'>▶ Salir a pista</button><button class="go" id="gFly" title="Te ahorras la vuelta de salida: la sesión avanza lo que dura una vuelta media y empiezas lanzado"'+(L.flag||L.T-L.t<((R.est&&R.est.lap)||90)+8?' disabled':'')+'>🚀 Vuelta lanzada <small style="opacity:.75;font-weight:600">(−'+fmt((R.est&&R.est.lap)||90)+')</small></button><button class="btn2" id="gFast">'+(['⏩ Tiempo ×4','⏩⏩ ×8','⏸ Tiempo normal'][ui.qFast||0])+'</button></div></div>'+tbl+'</div>';
   if(gh!==ui.gHtml){ui.gHtml=gh;el.innerHTML=gh;}
@@ -3961,6 +3978,8 @@ function frameInner(now){
     // v45: cámara lenta breve en los accidentes cercanos
     const slow=(ui.slowT||0)>0?0.3:1;if(slow<1)ui.slowT-=dt;
     /* v79: vuelta lanzada: el reloj de la sesión corre una vuelta media (sin efectos) y luego el coche aparece lanzado antes de meta */
+    /* v80: vuelta al garaje desde la pausa: el reloj corre lo que tardarías en llegar */
+    if(ui.qBackT!=null&&R.liveQ){const L=R.liveQ,t0=performance.now(),fx0=R.fx;R.fx=false;while(performance.now()-t0<40&&L.t<ui.qBackT&&!L.flag){for(let i=0;i<60;i++)stepRace(R,1/120);R.events.length=0;}R.fx=fx0;if(L.flag||L.t>=ui.qBackT)ui.qBackT=null;}
     if(ui.qFlyT!=null&&R.liveQ){const L=R.liveQ,t0=performance.now(),fx0=R.fx;R.fx=false;while(performance.now()-t0<40&&L.t<ui.qFlyT&&!L.flag){for(let i=0;i<60;i++)stepRace(R,1/120);R.events.length=0;}R.fx=fx0;
       if(L.flag){ui.qFlyT=null;}else if(L.t>=ui.qFlyT){ui.qFlyT=null;qFlyStart(R,R.player);flash('¡Vuelta lanzada!','Cruza la meta y empieza a contar',1.8);}}
     if(ui.qSkip&&R.liveQ&&!R.liveQ.end){const t0=performance.now(),fx0=R.fx;R.fx=false; /* v64: sin efectos y más tiempo por fotograma: acaba unas 2-3 veces antes */while(performance.now()-t0<60&&!R.liveQ.end){for(let i=0;i<60;i++)stepRace(R,1/120);R.events.length=0;}R.fx=fx0;}

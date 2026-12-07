@@ -1547,6 +1547,12 @@ function redFlagRestart(R){const tr=R.tr,N=tr.N;R.red=null;R.redDone=true;R.sc=n
 /* v79: vuelta lanzada en la clasificación en directo. La interfaz deja correr el reloj de la sesión lo que dura una vuelta media
    (los rivales siguen rodando) y entonces el coche aparece ~140 m antes de meta, por la trazada, a la velocidad de esa zona,
    con las gomas nuevas en su ventana de temperatura y los frenos calientes: al cruzar la meta empieza la vuelta cronometrada. */
+/* v80: volver al garaje desde la pausa (clasificación en directo): el coche aparece en su box; la interfaz deja correr el reloj
+   lo que tardarías en llegar conduciendo (lo que queda de vuelta hasta la entrada del pit lane + el pit lane a 80). Esa vuelta no cuenta. */
+function qBackTime(R,c){const tr=R.tr,N=tr.N,lap=(R.est&&R.est.lap)||90,d=dOf(tr,c.idx),toEntry=((-(PITL+PITE)-d)%N+N)%N;return toEntry/N*lap+(PITE+PITL)*tr.sp/(PIT_V*0.9)+3;}
+function qBackToGarage(R,c){const tr=R.tr,N=tr.N,bi=((Math.round(boxD(c.slot))%N)+N)%N;c.x=tr.xs[bi]+tr.nx[bi]*tr.pitSide*PIT_BOX;c.y=tr.ys[bi]+tr.ny[bi]*tr.pitSide*PIT_BOX;c.a=tr.ang[bi];c.vx=c.vy=0;c.av=0;c.steer=0;
+  const lap0=Math.max(0,c.lap);locate(tr,c);c.lap=lap0;c.maxLap=lap0;c.prog=c.lap*N+c.idx;c.pit='service';c.pitT=1e9;c.pitTotal=1e9;c.pitReq=false;c.qFly=false;c.lapStart=null;c.msStart=null;c.off=false;c.recover=0;c.ooc=0;
+  if(R.fx)R.events.push({type:'qback',car:c});}
 function qFlyStart(R,c){const tr=R.tr,N=tr.N,i=((N-Math.round(140*6.5/tr.sp))%N+N)%N,C=COMPOUNDS[c.nextCompound||c.compound]?(c.nextCompound||c.compound):c.compound;
   c.compound=C;c.wear=takeSet(R,c);const T=(COMPOUNDS[C].win[0]+COMPOUNDS[C].win[1])/2;c.tt=T;c.tts=[T,T,T,T];c.tws=[c.wear,c.wear,c.wear,c.wear];c.grain=0;c.bT=480;
   const lat=tr.rl?tr.rl[i]:0;c.x=tr.xs[i]+tr.nx[i]*lat;c.y=tr.ys[i]+tr.ny[i]*lat;c.a=tr.ang[i];const v=Math.min(VMAX*0.96,(tr.vLimS||tr.vLim)[i]*0.95);c.vx=Math.cos(c.a)*v;c.vy=Math.sin(c.a)*v;c.av=0;c.steer=0;c.r=0;

@@ -448,6 +448,10 @@ body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
 .chStory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:4px 0 10px}.chStory>div{display:flex;gap:8px;align-items:flex-start;background:var(--bg1);border:1px solid var(--line);padding:7px 9px;font-size:13px;line-height:1.35}
 .chStory .ic{font-size:18px;line-height:1}.chStory small{display:block;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 @media (max-width:520px){.chStory{grid-template-columns:minmax(0,1fr)}}
+/* v80: mapas de lluvia antes de salir */
+.rmaps{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.rmaps figure{margin:0;text-align:center;font-size:12px;font-weight:700}.rmaps img{display:block;margin:0 auto 4px;border-radius:50%}
+.rmaps small{font-weight:500;color:var(--mute);font-size:10.5px}
+@media (max-width:520px){.rmaps img{width:92px;height:92px}}
 </style>
 </head>
 <body>
@@ -489,7 +493,7 @@ body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v79</div>
+  <div id="verTag">v80</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
@@ -530,7 +534,7 @@ body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
     <div id="pauseStats"></div>
     <div id="stratPause"></div>
     <button class="go" id="resume">Continuar</button>
-    <div class="pzBtns"><button class="btn2" id="pOpts">⚙ Opciones</button><button class="btn2" id="replay1">▶ Repetición</button><button class="btn2" id="restart1">↺ Reiniciar</button><button class="btn2" id="endq">Terminar clasificación</button><button class="btn2" id="tomenu1">Menú</button><button class="btn2 pzRet" id="retire1">Retirarse</button></div>
+    <div class="pzBtns"><button class="btn2" id="pOpts">⚙ Opciones</button><button class="btn2" id="replay1">▶ Repetición</button><button class="btn2" id="restart1">↺ Reiniciar</button><button class="btn2" id="qback1">↩ Volver al garaje</button><button class="btn2" id="endq">Terminar clasificación</button><button class="btn2" id="tomenu1">Menú</button><button class="btn2 pzRet" id="retire1">Retirarse</button></div>
     <div id="pauseKeys" class="keys"><span><kbd>B</kbd> boxes</span><span><kbd>1</kbd>-<kbd>5</kbd> neumático</span><span><kbd>E</kbd> KERS</span><span><kbd>F</kbd> DRS</span><span><kbd>Q</kbd> motor</span><span><kbd>C</kbd> cámara</span><span><kbd>T</kbd> repetición</span><span><kbd>M</kbd> sonido</span><span><kbd>P</kbd> pausa</span></div>
     </div>
     <div id="pauseOpts" class="hidden">
