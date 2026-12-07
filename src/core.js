@@ -447,7 +447,7 @@ function makeCar(tr,e,idx,lat,compound,fuel,autopilot){
 /* v68: parrilla con las medidas reales: 8 m entre puestos (16 m entre filas); antes 12 m entre filas y ~6 m de hueco al de delante: sin espacio para reaccionar */
 function gridSlot(tr,k){const row=Math.floor(k/2),side=k%2;return {idx:(tr.N-Math.round((60+row*104+side*52)/tr.sp))%tr.N,lat:side?-W*0.4:W*0.4};}
 
-function fuelFor(laps,est){return laps*est.fuel*1.06+1.5}
+function fuelFor(laps,est){return laps*est.fuel*1.06+est.fuel*0.4+1.5} /* v79: +0,4 vueltas: los bots exigen 0,3 de reserva para no parar; con la carga justa paraban todos en carreras cortas */
 function chooseCompound(lapsLeft,est,rand){
   const ok=c=>est.wear*COMPOUNDS[c].wear*lapsLeft<0.82;
   if(ok('S')&&rand<0.7)return 'S';
@@ -545,6 +545,10 @@ function makeSession(cfg){
       // averías: motor (lo más común), frenos o hidráulica
       if(r<0.03*f*cfg.laps/5*(1.6-1.2*(c.cf?c.cf.rel:0.6))){c.failAt=est*cfg.laps*(0.15+0.8*Math.random());c.failType=Math.random()<0.6?'engine':Math.random()<0.5?'brakes':'hydraulics';}}}
   for(const c of cars){if(c.isPlayer&&!cfg.autopilot&&cfg.playerEng!=null)c.eng=cfg.playerEng;else if(!c.isPlayer)c.eng=0.75+0.25*Math.random();}
+  /* v79: rivalidades (campeonato). cfg.rivals = {id: puntuación} de las peleas con el jugador en carreras anteriores:
+     el rival sale más agresivo y defiende más contra ti (c.rival 0-1). */
+  if(cfg.mode==='race'&&cfg.rivals)for(const c of cars){const sc=cfg.rivals[c.id];if(!sc||c.isPlayer)continue;const r=Math.min(1,sc/4);c.rival=r;
+    const T=c.traits||{};c.traits=Object.assign({},T,{agr:Math.min(1,(T.agr==null?0.5:T.agr)+0.25*r),def:Math.min(1,(T.def==null?0.5:T.def)+0.2*r)});}
   R.standings=cars.slice();
   return R;
 }
@@ -1302,9 +1306,28 @@ function sectorStep(R,c,prev){
     R.secBest=R.secBest||[null,null,null];if(R.secBest[i]==null||st<R.secBest[i])R.secBest[i]=st;
     if(R.fx&&c.isPlayer)R.events.push({type:'sector',car:c,i,t:st});};
   if(cross(0))mark(0);if(cross(b1))mark(1);if(cross(b2))mark(2);
+  /* v79: microsectores (MSN por vuelta). Color de cada tramo al cerrarlo: 3 = mejor de la sesión (morado), 2 = tu mejor (verde), 1 = más lento (naranja).
+     En boxes o con safety car se cronometran pero no cuentan como mejores. c.msLap/c.msCol = vuelta en curso; c.msLastLap/c.msLastCol = la anterior. */
+  if(step>0&&step<20){for(let j=0;j<MSN;j++){const b=Math.floor(j*N/MSN);if(cross(b))markMs(R,c,j);}}
 }
+const MSN=24;
+function markMs(R,c,j){const fresh=()=>new Array(MSN).fill(null);
+  if(c.msStart==null){c.msStart=R.t;c.msLap=fresh();c.msCol=fresh();return;}
+  const st=R.t-c.msStart,i=(j-1+MSN)%MSN;c.msStart=R.t;c.msBest=c.msBest||fresh();R.msBest=R.msBest||fresh();
+  const ok=!c.pit&&!(R.sc&&R.sc.phase!=='gone')&&!c.off&&!(c.recover>0);
+  const col=!ok?1:(R.msBest[i]==null||st<=R.msBest[i])?3:(c.msBest[i]==null||st<=c.msBest[i])?2:1;
+  if(ok){if(c.msBest[i]==null||st<c.msBest[i])c.msBest[i]=st;if(R.msBest[i]==null||st<R.msBest[i])R.msBest[i]=st;}
+  c.msLap=c.msLap||fresh();c.msCol=c.msCol||fresh();c.msLap[i]=st;c.msCol[i]=col;
+  if(j===0){c.msLastLap=c.msLap;c.msLastCol=c.msCol;c.msLap=fresh();c.msCol=fresh();}}
 // ---------- órdenes de equipo ----------
 // Si un bot va claramente más rápido que su compañero de delante, el equipo pide al de delante que le deje pasar.
+/* v79: peleas con el jugador (para las rivalidades del campeonato): tiempo pegados (<30 puntos, ~45 m), cambios de puesto entre los dos y toques */
+function rivalStep(R,dt){if(R.mode!=='race'||R.phase!=='race')return;const p=R.player;if(!p||p.dnf||p.finished||p.pit)return;const N=R.tr.N;
+  for(const c of R.cars){if(c===p||c.dnf||c.finished||c.pit||c.team===p.team)continue;const d=c.prog-p.prog;
+    if(Math.abs(d)<30){c.rvT=(c.rvT||0)+dt;const sg=d>0?1:-1;if(c.rvS&&c.rvS!==sg)c.rvPass=(c.rvPass||0)+1;c.rvS=sg;
+      if(R.t-(c.hitT||-99)<0.6&&R.t-(p.hitT||-99)<0.6&&R.t-(c.rvHitT||-99)>3){c.rvHit=(c.rvHit||0)+1;c.rvHitT=R.t;}
+      if(c.rival>0.2&&!c.rvSaid&&R.fx){c.rvSaid=true;R.events.push({type:'rivalNear',car:c,ahead:d>0});}}
+    else if(Math.abs(d)>80)c.rvS=0;}}
 function teamOrders(R){
   if(R.mode!=='race'||(R.sc&&R.sc.phase!=='gone'))return;const N=R.tr.N;
   for(const c of R.cars){if(!c.bot||c.dnf||c.pit||c.finished||c.lap<2)continue;
@@ -1521,6 +1544,15 @@ function redFlagRestart(R){const tr=R.tr,N=tr.N;R.red=null;R.redDone=true;R.sc=n
     c.compound=R.weather&&R.weather.type!=='dry'?compoundFor(R,c,dry):c.compound;c.wear=0;c.tws=[0,0,0,0];c.tt=COMPOUNDS[c.compound].win[0]+4;c.tts=[c.tt,c.tt,c.tt,c.tt];
     c.pit=null;c.pitReq=false;c.rainCall=false;c.fuelCall=false;c.pittedThisLap=true;c.fuelAtLap=c.fuel;c.wearAtLap=0;c.unlap=false;c.blueT=0;c.yieldTo=null;}
   R.phase='countdown';R.cd=0;R.redRestart=true;if(R.fx)R.events.push({type:'red_restart',full});}
+/* v79: vuelta lanzada en la clasificación en directo. La interfaz deja correr el reloj de la sesión lo que dura una vuelta media
+   (los rivales siguen rodando) y entonces el coche aparece ~140 m antes de meta, por la trazada, a la velocidad de esa zona,
+   con las gomas nuevas en su ventana de temperatura y los frenos calientes: al cruzar la meta empieza la vuelta cronometrada. */
+function qFlyStart(R,c){const tr=R.tr,N=tr.N,i=((N-Math.round(140*6.5/tr.sp))%N+N)%N,C=COMPOUNDS[c.nextCompound||c.compound]?(c.nextCompound||c.compound):c.compound;
+  c.compound=C;c.wear=takeSet(R,c);const T=(COMPOUNDS[C].win[0]+COMPOUNDS[C].win[1])/2;c.tt=T;c.tts=[T,T,T,T];c.tws=[c.wear,c.wear,c.wear,c.wear];c.grain=0;c.bT=480;
+  const lat=tr.rl?tr.rl[i]:0;c.x=tr.xs[i]+tr.nx[i]*lat;c.y=tr.ys[i]+tr.ny[i]*lat;c.a=tr.ang[i];const v=Math.min(VMAX*0.96,(tr.vLimS||tr.vLim)[i]*0.95);c.vx=Math.cos(c.a)*v;c.vy=Math.sin(c.a)*v;c.av=0;c.steer=0;c.r=0;
+  const lap0=Math.max(0,c.lap);locate(tr,c);c.lap=lap0;c.maxLap=lap0; /* al cruzar la meta: lap+1 > maxLap → empieza la vuelta cronometrada */
+  c.prog=c.lap*N+c.idx;c.pit=null;c.pitT=0;c.pitReq=false;c.qFly=false;c.lapStart=null;c.msStart=null;c.off=false;c.recover=0;c.ooc=0;
+  if(R.fx)R.events.push({type:'qflystart',car:c});}
 function crossLine(R,c){
   const t=R.t;
   if(R.liveQ){const L=R.liveQ;
@@ -1576,7 +1608,7 @@ function stepRace(R,dt){
   if(R.sc&&R.standings)scStep(R,dt);
   if(R.standings)blueFlags(R,dt);
   evoStep(R,dt);stewardsStep(R);
-  R.toT=(R.toT||0)+dt;if(R.toT>0.5){R.toT=0;teamOrders(R);}
+  R.toT=(R.toT||0)+dt;if(R.toT>0.5){R.toT=0;teamOrders(R);rivalStep(R,0.5);}
   stepDebris(R,dt);pitClosure(R);
   for(const c of cars)if(c.cleared&&!c.gone&&R.t>c.clearAt){c.gone=true;c.x=-1e5;c.y=-1e5;c.vx=c.vy=0;}
   // banderas amarillas: coche parado, trompeado o fuera de pista → zona de precaución

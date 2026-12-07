@@ -436,6 +436,18 @@ body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
 @media (max-width:480px){#infoPanel td.lt{display:none}#infoPanel td{font-size:12.5px}}
 @media (max-width:520px){.pzStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.pzS{padding:4px 5px}.pzS b{font-size:13px}.pzS small{font-size:9px;letter-spacing:.02em}.pzS i{font-size:10px}}
 @media (max-width:520px){.chStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.chStats .pzS{padding:4px 5px}.chStats .pzS b{font-size:13px}.chStats .pzS small{font-size:9px;letter-spacing:.02em;white-space:normal}.chStats .pzS i{font-size:10px;white-space:normal}.chHero .big{font-size:24px}}
+/* v79: microsectores */
+.msbar{display:flex;gap:2px;margin-top:5px;height:6px}.msbar:empty{display:none}.msbar i{flex:1;background:rgba(255,255,255,.12);border-radius:1px}
+.msbar i.c1{background:#ff9f1a}.msbar i.c2{background:#2ee66b}.msbar i.c3{background:#b36bff}.msbar i.cur{background:rgba(255,255,255,.45);animation:msb .6s infinite alternate}
+@keyframes msb{from{opacity:.35}to{opacity:1}}
+.twl+.msbar{margin:3px 6px 2px;height:5px}
+.pace{margin:0 0 12px}.pcRow{display:flex;gap:12px;align-items:flex-start}.pcMap{width:170px;flex:0 0 170px;height:auto;background:var(--bg2)}
+.pcInfo{flex:1;min-width:0}.pcSecs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.pcS{background:var(--bg2);padding:3px 7px;min-width:52px}.pcS small{display:block;font-size:9px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}.pcS b{font-size:14px}
+.pcW{font-size:12px;line-height:1.5}.pcW small{color:var(--mute)}.pcLeg{font-size:10px;color:var(--mute);margin-top:6px}.pcLeg i{display:inline-block;width:10px;height:4px;margin:0 3px 1px 6px;vertical-align:middle}
+@media (max-width:520px){.pcRow{flex-direction:column}.pcMap{width:100%;flex:none;max-height:150px}}
+.chStory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:4px 0 10px}.chStory>div{display:flex;gap:8px;align-items:flex-start;background:var(--bg1);border:1px solid var(--line);padding:7px 9px;font-size:13px;line-height:1.35}
+.chStory .ic{font-size:18px;line-height:1}.chStory small{display:block;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+@media (max-width:520px){.chStory{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -453,6 +465,7 @@ body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
     <div class="tl">VUELTA ACTUAL</div>
     <div class="tbig"><span id="tcur">-</span><span id="tdelta"></span></div>
     <div id="tsec"></div>
+    <div id="msbar" class="msbar"></div>
     <div class="tgrid"><span>Última</span><b id="tlast">-</b><span>Mejor</span><b id="tbest">-</b><span>Récord</span><b id="trec">-</b></div>
   </div>
   <div id="speed" class="panel" style="display:none"><div><div class="big" id="kmh">0</div><div style="font-size:11px;opacity:.6">KM/H</div></div><div><div id="gear">N</div><div style="font-size:11px;opacity:.6">MARCHA</div></div></div>
@@ -476,7 +489,7 @@ body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v78</div>
+  <div id="verTag">v79</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
