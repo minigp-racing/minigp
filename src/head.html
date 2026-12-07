@@ -399,6 +399,43 @@ body:not(.compact) #car{bottom:auto;top:200px}
 /* v65: versión del juego abajo a la derecha del menú principal */
 #verTag{position:fixed;right:12px;bottom:10px;font:600 12px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.45);letter-spacing:.05em;pointer-events:none;z-index:5}
 #menu.hidden #verTag{display:none}
+
+/* v78: pausa y pantalla del campeonato */
+.row2{flex-wrap:wrap}.row2>button{flex:1 1 auto;min-width:0}
+.pzHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}.pzHead h2{margin:0}
+#pauseInfo{font-size:12px;color:var(--mute);letter-spacing:.04em;text-transform:uppercase}#pauseInfo b{color:var(--ink)}
+.pzStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 12px}
+.pzS{background:var(--bg2);border-left:2px solid var(--line);padding:6px 8px;min-width:0}
+.pzS.acc{border-left-color:var(--acc)}.pzS small{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pzS b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzS i{font-style:normal;font-size:11px;color:var(--mute);white-space:nowrap}
+.pzS .g{color:#2ee66b}.pzS .r{color:#ff8a7a}
+.pzBtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.pzBtns button{margin:0;width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pzBtns button.hidden{display:none}.pzBtns .pzRet{border-color:#5a1a18!important;color:#ff8a7a!important}
+@media (max-width:520px){.pzStats{grid-template-columns:repeat(2,minmax(0,1fr))}.pzBtns{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.chStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.chHero{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,rgba(225,6,0,.18),transparent);border-left:3px solid var(--acc);padding:10px 12px;margin:8px 0}
+.chHero .big{font-size:30px;font-weight:900;line-height:1}.chHero .sub{font-size:12px;color:var(--mute)}
+.chForm{display:flex;gap:3px;flex-wrap:wrap}.chForm span{min-width:26px;text-align:center;font-size:11px;font-weight:800;padding:3px 4px;background:var(--bg2);border-bottom:2px solid var(--line)}
+.chForm .p1{border-bottom-color:#ffd23f;color:#ffd23f}.chForm .pod{border-bottom-color:#cfd5dc}.chForm .pts{border-bottom-color:#2ee66b}.chForm .dnf{color:#ff8a7a;border-bottom-color:#5a1a18}
+.chBar{height:4px;background:var(--bg2);margin-top:3px}.chBar i{display:block;height:100%;background:var(--acc)}
+.chNext{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;background:var(--bg1);border:1px solid var(--line);padding:10px 12px;margin:10px 0}
+.chNext svg{display:block}
+@media (max-width:520px){.chStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v78: editor de equipos y patrocinadores sin salirse por la derecha en el móvil */
+.team{grid-template-columns:auto minmax(0,1fr)}.team>*{min-width:0}
+.team .cols{flex-wrap:wrap}.team .cols>*{min-width:0}.team .cols select{flex:1 1 92px;min-width:0}
+.team .drvs{grid-template-columns:repeat(2,minmax(0,1fr))}.drv{min-width:0}.drv input[type=number]{flex:0 0 auto}
+@media (max-width:760px){.team .drvs{grid-template-columns:minmax(0,1fr)}}
+.card .offer,.card .spons,.card [data-sp]{max-width:100%;box-sizing:border-box}
+#crSp{flex-wrap:wrap}#crSp>button{flex:1 1 140px;min-width:0;white-space:normal}
+.seg{flex-wrap:wrap}
+.team .tname{flex:1 1 100%;width:auto;min-width:0;order:-1}
+body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
+#infoPanel tr.me td{font-weight:700}
+@media (max-width:480px){#infoPanel td.lt{display:none}#infoPanel td{font-size:12.5px}}
+@media (max-width:520px){.pzStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.pzS{padding:4px 5px}.pzS b{font-size:13px}.pzS small{font-size:9px;letter-spacing:.02em}.pzS i{font-size:10px}}
+@media (max-width:520px){.chStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.chStats .pzS{padding:4px 5px}.chStats .pzS b{font-size:13px}.chStats .pzS small{font-size:9px;letter-spacing:.02em;white-space:normal}.chStats .pzS i{font-size:10px;white-space:normal}.chHero .big{font-size:24px}}
 </style>
 </head>
 <body>
@@ -439,7 +476,7 @@ body:not(.compact) #car{bottom:auto;top:200px}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v77</div>
+  <div id="verTag">v78</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
@@ -476,10 +513,11 @@ body:not(.compact) #car{bottom:auto;top:200px}
 <div id="pause" class="overlay hidden">
   <div class="card">
     <div id="pauseMain">
-    <h2>Pausa</h2>
+    <div class="pzHead"><h2>Pausa</h2><div id="pauseInfo"></div></div>
+    <div id="pauseStats"></div>
     <div id="stratPause"></div>
     <button class="go" id="resume">Continuar</button>
-    <div class="row2"><button class="btn2" id="pOpts">⚙ Opciones</button><button class="btn2" id="restart1">Reiniciar sesión</button><button class="btn2" id="replay1">Repetición (T)</button><button class="btn2" id="retire1" style="border-color:#e10600;color:#ff8a7a">Retirarse</button><button class="btn2" id="endq">Terminar clasificación</button><button class="btn2" id="tomenu1">Menú</button></div>
+    <div class="pzBtns"><button class="btn2" id="pOpts">⚙ Opciones</button><button class="btn2" id="replay1">▶ Repetición</button><button class="btn2" id="restart1">↺ Reiniciar</button><button class="btn2" id="endq">Terminar clasificación</button><button class="btn2" id="tomenu1">Menú</button><button class="btn2 pzRet" id="retire1">Retirarse</button></div>
     <div id="pauseKeys" class="keys"><span><kbd>B</kbd> boxes</span><span><kbd>1</kbd>-<kbd>5</kbd> neumático</span><span><kbd>E</kbd> KERS</span><span><kbd>F</kbd> DRS</span><span><kbd>Q</kbd> motor</span><span><kbd>C</kbd> cámara</span><span><kbd>T</kbd> repetición</span><span><kbd>M</kbd> sonido</span><span><kbd>P</kbd> pausa</span></div>
     </div>
     <div id="pauseOpts" class="hidden">
