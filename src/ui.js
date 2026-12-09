@@ -542,7 +542,10 @@ function audioUpdate(){
   if(settings.engMode==='sample'&&!AU.smpSrc&&!AU.smpLoading){AU.smpLoading=true;engSampleStart();setTimeout(()=>AU.smpLoading=false,1500);}else if(settings.engMode!=='sample'&&AU.smpSrc)engSampleStop();
   const t=AU.ctx.currentTime,p=R&&!attract?R.player:null;
   if(AU.rn)AU.rn.gain.setTargetAtTime(R&&!paused&&!muted&&R.weather&&R.weather.type!=='dry'?Math.min(0.12,rainAt(R.weather,cam.x,cam.y)*0.13):0,t,0.3);
-  if(!p||paused||muted||ui.resultsShown){AU.eg.gain.setTargetAtTime(0,t,0.05);if(AU.smpG)AU.smpG.gain.setTargetAtTime(0,t,0.05);if(AU.smpG2)AU.smpG2.gain.setTargetAtTime(0,t,0.05);if(AU.rgn)AU.rgn.gain.setTargetAtTime(0,t,0.05);if(AU.cg)AU.cg.gain.setTargetAtTime(0,t,0.1);if(AU.hg)AU.hg.gain.setTargetAtTime(0,t,0.1);if(AU.rv)AU.rv.forEach(V=>V.g.gain.setTargetAtTime(0,t,0.05));AU.sg.gain.setTargetAtTime(0,t,0.05);AU.rg.gain.setTargetAtTime(0,t,0.05);AU.gg.gain.setTargetAtTime(0,t,0.05);return;}
+  if(!p||paused||muted||ui.resultsShown){if(AU.kG)AU.kG.gain.setTargetAtTime(0,t,0.05);AU.eg.gain.setTargetAtTime(0,t,0.05);if(AU.smpG)AU.smpG.gain.setTargetAtTime(0,t,0.05);if(AU.smpG2)AU.smpG2.gain.setTargetAtTime(0,t,0.05);if(AU.rgn)AU.rgn.gain.setTargetAtTime(0,t,0.05);if(AU.cg)AU.cg.gain.setTargetAtTime(0,t,0.1);if(AU.hg)AU.hg.gain.setTargetAtTime(0,t,0.1);if(AU.rv)AU.rv.forEach(V=>V.g.gain.setTargetAtTime(0,t,0.05));AU.sg.gain.setTargetAtTime(0,t,0.05);AU.rg.gain.setTargetAtTime(0,t,0.05);AU.gg.gain.setTargetAtTime(0,t,0.05);return;}
+  /* v83: zumbido eléctrico del KERS (motor-generador) que sube con la velocidad */
+  if(!AU.kO){try{const ac=AU.ctx;AU.kO=ac.createOscillator();AU.kO.type='sawtooth';const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=6;bp.frequency.value=2400;AU.kF=bp;AU.kG=ac.createGain();AU.kG.gain.value=0;AU.kO.connect(bp);bp.connect(AU.kG);AU.kG.connect(AU.master);AU.kO.start();}catch(e){AU.kO=1;}}
+  if(AU.kG){const sp=Math.hypot(p.vx,p.vy);AU.kO.frequency.setTargetAtTime(900+sp*3.2,t,0.08);AU.kF.frequency.setTargetAtTime(1400+sp*4,t,0.08);AU.kG.gain.setTargetAtTime(p.kersOn&&R.phase==='race'?0.045:0,t,0.06);}
   const vf=p.vx*Math.cos(p.a)+p.vy*Math.sin(p.a);
   let target;
   if(R.phase==='countdown')target=p.lrpm||4500;
@@ -1272,7 +1275,7 @@ function goQualiOrRace(){ // del fin de semana: tras los libres
 }
 function beginSession(r){
   R=r;attract=false;paused=false;particles.length=0;CONF.length=0;LENS.length=0;GOUGES.length=0;HLT.clips=[];HLT.pending=[];HLT.last={};HLT.pos=null;HLT.ahead=null;ui.hlPlay=null;RB.buf.length=0;R.steerCfg={gain:settings.steerSens,rate:settings.steerRate};
-  Object.assign(ui,{celebT:null,qFast:0,qSkip:false,qFlyT:null,qBackT:null,rv:null,qEnding:false,tele:null,resultsShown:false,endT:null,hudT:0,resT:0,msgT:0,record:loadRecord(R.tr.ti),recW0:0,pointsDone:false});
+  Object.assign(ui,{resumeT:0,celebT:null,qFast:0,qSkip:false,qFlyT:null,qBackT:null,rv:null,qEnding:false,tele:null,resultsShown:false,endT:null,hudT:0,resT:0,msgT:0,record:loadRecord(R.tr.ti),recW0:0,pointsDone:false});
   cam.x=R.player.x;cam.y=R.player.y;cam.rot=-R.player.a-Math.PI/2;$('teleBox').innerHTML='';$('results').querySelector('.card').classList.remove('wide');
   showOnly(null);showHud(true);$('msg').style.display='none';
 }
@@ -1448,8 +1451,16 @@ function paceHtml(){const p=R.player,tr=R.tr,N=tr.N;if(!p.msBest)return '';const
   const secTxt=sec.map((v,k)=>'<span class="pcS"><small>S'+(k+1)+'</small><b style="color:'+(v==null?'':v<=0?'#2ee66b':'#ff8a7a')+'">'+fmtD(v)+'</b></span>').join('');
   const wl=worst.length?'<div class="pcW">'+worst.map(o=>'<div>Tramo '+(o.i+1)+' (S'+(Math.floor(o.i*3/MS)+1)+', '+kind(o.i)+'): <b style="color:#ff8a7a">+'+o.v.toFixed(2)+' s</b>'+(who[o.i]?' <small>frente a '+esc((who[o.i].name||'').split(' ').slice(-1)[0])+'</small>':'')+'</div>').join('')+'</div>':'<div class="pcW"><div style="color:#2ee66b">No pierdes tiempo en ningún tramo: vas al nivel del mejor bot.</div></div>';
   return '<div class="sec pace"><h3>Ritmo por sectores · tus mejores tramos frente al mejor bot</h3><div class="pcRow"><svg viewBox="0 0 '+W2+' '+H2+'" class="pcMap">'+g+'</svg><div class="pcInfo"><div class="pcSecs">'+secTxt+'<span class="pcS"><small>Vuelta ideal</small><b style="color:'+(tot<=0?'#2ee66b':'#ff8a7a')+'">'+fmtD(tot)+'</b></span></div>'+wl+'<div class="pcLeg"><i style="background:#2ee66b"></i>más rápido <i style="background:#ffd23f"></i>igual <i style="background:#ff9f1a"></i>pierdes <i style="background:#ff4a3d"></i>pierdes mucho</div></div></div></div>';}
+/* v83: al quitar la pausa con el coche en marcha, 3 s de cuenta atrás (el juego sigue congelado) para coger los mandos */
+function resumeCd(){const p=R&&R.player;if(!p||attract||ui.replay||p.bot||p.pit||p.dnf||p.finished||!(R.phase==='race'||R.phase==='formation'))return;ui.resumeT=RESUME_S;}
+const RESUME_S=3;
+function drawResumeCd(){const n=Math.ceil(ui.resumeT),f=ui.resumeT-Math.floor(ui.resumeT);ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(0,0,VW,VH);const sz=Math.min(VW,VH)*0.22*(0.85+0.25*f);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+Math.round(sz)+'px system-ui,sans-serif';ctx.globalAlpha=0.35+0.65*Math.min(1,f*2.5);
+  ctx.lineWidth=Math.max(3,sz*0.06);ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(n,VW/2,VH*0.42);ctx.fillStyle=n===1?'#ffd54f':'#fff';ctx.fillText(n,VW/2,VH*0.42);
+  ctx.globalAlpha=1;ctx.font='700 '+Math.round(Math.max(13,sz*0.13))+'px system-ui,sans-serif';ctx.fillStyle='#fff';ctx.fillText('Coge los mandos',VW/2,VH*0.42+sz*0.62);ctx.restore();}
 function setPaused(v){
-  if(attract||!R||ui.resultsShown)return;if(ui.statPause||ui.info){infoClose();if(!v)return;}paused=v;showOnly(v?'pause':null);if(v){$('pauseKeys').classList.toggle('hidden',document.body.classList.contains('touch'));$('pauseMain').classList.remove('hidden');$('pauseOpts').classList.add('hidden');$('steerAdjPause').innerHTML=steerAdjHtml()+(R.steerMode==='sim'?'':'<div class="hint">Estás en modo Arcade: estas sensibilidades se usan en Simulación.</div>');$('stratPause').innerHTML=strategyHtml();try{pauseInfoFill();}catch(e){}}
+  if(attract||!R||ui.resultsShown)return;if(ui.statPause||ui.info){infoClose();if(!v)return;}if(!v&&paused)resumeCd();else if(v)ui.resumeT=0;paused=v;showOnly(v?'pause':null);if(v){$('pauseKeys').classList.toggle('hidden',document.body.classList.contains('touch'));$('pauseMain').classList.remove('hidden');$('pauseOpts').classList.add('hidden');$('steerAdjPause').innerHTML=steerAdjHtml()+(R.steerMode==='sim'?'':'<div class="hint">Estás en modo Arcade: estas sensibilidades se usan en Simulación.</div>');$('stratPause').innerHTML=strategyHtml();try{pauseInfoFill();}catch(e){}}
   {const p=R.player,ok=R.mode==='race'&&R.phase==='race'&&p&&!p.dnf&&!p.finished&&!attract;$('retire1').classList.toggle('hidden',!ok);$('retire1').textContent='Retirarse';ui.retArm=false;} /* v77 */
   {const p=R.player,L=R.liveQ,ok=!!(L&&p&&!p.pit&&!L.flag&&!p.dnf&&!attract);$('qback1').classList.toggle('hidden',!ok);if(ok)$('qback1').textContent='↩ Volver al garaje (−'+Math.round(qBackTime(R,p))+' s)';}
   $('tbEdit1').classList.toggle('hidden',!document.body.classList.contains('touch'));
@@ -1463,7 +1474,7 @@ $('pOptsBack').onclick=()=>{$('pauseOpts').classList.add('hidden');$('pauseMain'
 /* v65: panel de información que pausa el juego: estado del coche con todos los datos (como en el PC) o la clasificación completa */
 function infoOpen(kind){if(!R||attract||ui.resultsShown||ui.replay)return;ui.info=kind;ui.statPause=kind==='stat';paused=true;R.input={up:0,down:0,left:0,right:0};ui.tHeld={};
   const el=$('infoPanel');el.className=kind;el.innerHTML='<div class="ip">'+(kind==='stat'?statDetailHtml():standingsHtml())+'<div class="foot">Pausa · toca para seguir</div></div>';}
-function infoClose(){ui.info=null;ui.statPause=false;paused=false;$('infoPanel').className='hidden';$('infoPanel').innerHTML='';}
+function infoClose(){ui.info=null;ui.statPause=false;if(paused)resumeCd();paused=false;$('infoPanel').className='hidden';$('infoPanel').innerHTML='';}
 $('infoPanel').addEventListener('click',e=>{e.preventDefault();infoClose();});
 /* v78: pointerdown (el tablero se reescribe varias veces por segundo y el click, que necesita pulsar y soltar sobre el mismo elemento, se perdía) */
 $('board').addEventListener('pointerdown',e=>{if(!R||attract||ui.resultsShown||ui.replay||paused||ui.info)return;e.preventDefault();infoOpen('board');});
@@ -1631,7 +1642,9 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit1')setCompound('S');if(e.code==='Digit2')setCompound('M');if(e.code==='Digit3')setCompound('H');if(e.code==='Digit4')setCompound('I');if(e.code==='Digit5')setCompound('W');
 });
 addEventListener('keyup',e=>{if(KEYMAP[e.code]&&R)R.input[KEYMAP[e.code]]=0;});
-addEventListener('blur',()=>{if(R)R.input={up:0,down:0,left:0,right:0};});
+/* v83: al salir de la app (otra app, bloquear el móvil, cambiar de pestaña o de ventana) la carrera se pausa sola */
+function autoPause(){if(R)R.input={up:0,down:0,left:0,right:0};ui.tHeld={};if(R&&!attract&&!paused&&!ui.resultsShown&&!ui.replay&&!ui.tbEdit&&!ui.info)setPaused(true);}
+addEventListener('blur',autoPause);addEventListener('pagehide',autoPause);document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause();});
 
 if(('ontouchstart' in window)||matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 cv.addEventListener('pointerdown',e=>{if(R&&R.phase==='formation'&&R.form)R.form.skip=true;
@@ -1670,12 +1683,15 @@ document.addEventListener('pointerdown',e=>{if(!ui||!ui.tbEdit)return;const b=e.
   const up=()=>{b.classList.remove('drag');document.removeEventListener('pointermove',mv,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',up,true);};
   document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true);},true);
 function touchSync(e){if(!R)return;if(ui&&ui.tbEdit)return;const bs=[...document.querySelectorAll('.tb')].filter(b=>TKEYS.includes(b.dataset.k)).map(b=>{const r=b.getBoundingClientRect();if(!r.width)return null;return {k:b.dataset.k,x:r.left+r.width/2,y:r.top+r.height/2,r:r.width/2};}).filter(Boolean);
+  /* v83: un toque sobre otro botón (pausa, menús, resultados, boxes) no es de los mandos: antes, si caía cerca de acelerar/frenar/girar,
+     se anulaba con preventDefault y el botón no respondía (había que tocar varias veces) */
+  const mine=t=>{const el=t.target;return !(el&&el.closest&&!el.closest('.tb')&&el.closest('button,a,input,select,textarea,label,summary,[onclick],.mi,.stp,.card,#pause,#infoPanel,#garage,#endBar,#tbBar,#podPhoto'));};
   const held={};let hit=false;
-  for(const t of e.touches){let best=null,bd=1e9;for(const b of bs){const d=Math.hypot(t.clientX-b.x,t.clientY-b.y)/b.r;if(d<1.4&&d<bd){bd=d;best=b;}}if(best){held[best.k]=1;hit=true;}}
-  for(const t of e.changedTouches)for(const b of bs)if(Math.hypot(t.clientX-b.x,t.clientY-b.y)<b.r*1.4)hit=true;
+  for(const t of e.touches){if(!mine(t))continue;let best=null,bd=1e9;for(const b of bs){const d=Math.hypot(t.clientX-b.x,t.clientY-b.y)/b.r;if(d<1.4&&d<bd){bd=d;best=b;}}if(best){held[best.k]=1;hit=true;}}
+  for(const t of e.changedTouches)if(mine(t))for(const b of bs)if(Math.hypot(t.clientX-b.x,t.clientY-b.y)<b.r*1.4)hit=true;
   const live=!attract&&!paused;
   for(const k of TKEYS){const on=live&&held[k]?1:0;if(on)R.input[k]=1;else if(ui.tHeld[k])R.input[k]=0;}
-  ui.tHeld=live?held:{};if(hit&&e.cancelable)e.preventDefault();}
+  ui.tHeld=live?held:{};if(live&&hit&&e.cancelable)e.preventDefault();}
 for(const ev of ['touchstart','touchmove','touchend','touchcancel'])document.addEventListener(ev,touchSync,{passive:false});
 
 function fmt(t){if(t==null||!isFinite(t))return '-';const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(3);}
@@ -2600,17 +2616,38 @@ function c3Wheel(i,cmp){const key=i+cmp;let o=C3.whl[key];if(o)return o;const T=
   g.fillStyle=tc;g.fillRect(b.width*0.3,out?b.height*0.12:b.height*0.82,b.width*0.4,b.height*0.06);return C3.whl[key]=b;}
 function c3FrontWheels(c,still){const wa=still?0:clamp((c.wa!=null?c.wa:(c.steer||0)*0.3)*1.4,-0.55,0.55),hw=0.42*C3K,hh=0.3*C3K;
   for(const i of [0,1]){if(i===c.wheelOff||(c.wOff&&c.wOff[i]))continue;ctx.save();ctx.translate((C3WH[i][1]-C3CZ)*C3K,-C3WH[i][0]*C3K);ctx.rotate(wa);ctx.drawImage(c3Wheel(i,c.compound),-hw,-hh,2*hw,2*hh);ctx.restore();}}
+/* v83: grúa que retira los coches accidentados o averiados (camión con pluma, vista desde arriba).
+   pass 0: sombra y camión (debajo de los coches); pass 1: pluma, cable y rotativo (encima del coche colgado). */
+function drawCranes(Rv,pass){const NOW=ui.replay&&ui.replay.curT!=null?ui.replay.curT:R.t;
+  for(const c of R.cars){const k=c.crane;if(!k||c.gone&&!ui.replay)continue;const p=craneAt(k,NOW);if(!p.on||p.done)continue;
+    if(Math.abs(p.x-cam.x)>Rv+80||Math.abs(p.y-cam.y)>Rv+80)continue;
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);
+    if(pass===0){ctx.fillStyle='rgba(0,0,0,.32)';ctx.fillRect(-27+4,-11+5,54,22);
+      if(!p.carry&&p.lift>0||p.carry){ctx.fillStyle='#555';for(const sx of[-16,6])for(const sy of[-1,1])ctx.fillRect(sx,sy*10,4,sy*7);}
+      ctx.fillStyle='#1b1b1b';for(const wx of[-20,-11,12])for(const sy of[-1,1])ctx.fillRect(wx-3,sy*10-(sy<0?2:0),7,2);
+      ctx.fillStyle='#3a3d42';ctx.fillRect(-25,-9,38,18);
+      ctx.fillStyle='#2b2e33';for(let x=-23;x<11;x+=5)ctx.fillRect(x,-8,1,16);
+      ctx.fillStyle='#f2b01e';ctx.fillRect(13,-9,12,18);ctx.fillStyle='#1d2a36';ctx.fillRect(21,-7,3,14);
+      ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(14,-8,6,3);
+      ctx.fillStyle='#e8a514';ctx.beginPath();ctx.arc(-14,0,6.5,0,7);ctx.fill();ctx.strokeStyle='#7a5a0c';ctx.lineWidth=1;ctx.stroke();}
+    else{const bl=CRANE_BOOM+14;ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(-14+6,-2+9,bl,4);
+      ctx.fillStyle='#f2b01e';ctx.fillRect(-14,-3,bl,6);ctx.fillStyle='#c98a0e';ctx.fillRect(-14,-0.6,bl,1.2);
+      ctx.fillStyle='#222';ctx.beginPath();ctx.arc(CRANE_BOOM,0,2.4,0,7);ctx.fill();
+      if(p.lift>0){ctx.strokeStyle='rgba(30,30,30,.8)';ctx.lineWidth=1;for(const sy of[-1,1]){ctx.beginPath();ctx.moveTo(CRANE_BOOM,0);ctx.lineTo(CRANE_BOOM+(sy>0?8:-8),sy*6);ctx.stroke();}}
+      const on=(performance.now()/260|0)%2;ctx.fillStyle=on?'#ffb300':'#7a5200';ctx.beginPath();ctx.arc(16,0,2.2,0,7);ctx.fill();
+      if(on){ctx.fillStyle='rgba(255,180,0,.18)';ctx.beginPath();ctx.arc(16,0,9,0,7);ctx.fill();}}
+    ctx.restore();}}
 function drawCar(c0){
   const NOW=ui.replay&&ui.replay.curT!=null?ui.replay.curT:(R?R.t:0);
   // v45: en una repetición, antes del golpe el coche se ve entero
   const c=(ui.replay&&c0.wrecked&&NOW<c0.wreckT)?Object.assign({},c0,{wrecked:false,dnf:false,dWing:0,dRear:0,dSusp:0,rwOff:false,wOff:null,wheelOff:null,punct:false,tumble:null,fire:0,air:0}):c0;
-  const airF=c.air&&R&&NOW-c.airT>=0&&NOW-c.airT<c.air?Math.sin(Math.PI*(NOW-c.airT)/c.air):0;
+  const airF=c.air&&R&&NOW-c.airT>=0&&NOW-c.airT<c.air?Math.sin(Math.PI*(NOW-c.airT)/c.air):c.crane&&!c.gone?craneAt(c.crane,NOW).lift*0.3:0; /* v83: colgado de la grúa */
   // v45: vuelco: vueltas de campana (o sobre el morro) mientras está en el aire
   let flip=1;const tb=c.tumble;if(tb&&NOW>=tb.t0&&NOW<tb.t0+tb.dur){const u=(NOW-tb.t0)/tb.dur,e=1-(1-u)*(1-u);flip=Math.cos(tb.spins*2*Math.PI*e);}
   if(airF>0){ctx.save();ctx.translate(c.x+10*airF,c.y+14*airF);ctx.rotate(c.a);ctx.fillStyle='rgba(0,0,0,'+(0.38-0.18*airF)+')';ctx.beginPath();ctx.ellipse(0,0,19*(tb&&tb.axis===1?Math.max(0.4,Math.abs(flip)):1),8*(tb&&tb.axis===0?Math.max(0.5,Math.abs(flip)):1),0,0,7);ctx.fill();ctx.restore();}
   ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);if(airF>0)ctx.scale(1+0.45*airF,1+0.45*airF);
   if(flip!==1){if(tb.axis===0)ctx.scale(1,Math.max(0.06,Math.abs(flip)));else ctx.scale(Math.max(0.06,Math.abs(flip)),1);}
-  if(c.dnf&&!c.wrecked)ctx.globalAlpha=0.5;
+  /* v83: el coche retirado ya no se vuelve transparente: se queda hasta que se lo lleva la grúa */
   const sv=settings.carStyle===1?svgCar(c):null;
   if(flip<0){drawUnderside(c);ctx.restore();return;}
   if(!sv){ // sombra suave bajo el coche (desplazada como la luz) y coche realista
@@ -3162,7 +3199,9 @@ function render(dt){
         ctx.fillStyle='#ffd400';ctx.beginPath();ctx.moveTo(6,0);ctx.quadraticCurveTo(9.5,4+Math.sin(now*14+f)*2,13,0);ctx.lineTo(13,8);ctx.quadraticCurveTo(9.5,12+Math.sin(now*14+f)*2,6,8);ctx.closePath();ctx.fill();ctx.restore();}
       ctx.restore();}}}
   if(!attract)drawHeat(Rv);
+  drawCranes(Rv,0);
   for(const c of R.cars){if(!c.gone&&Math.abs(c.x-cam.x)<Rv&&Math.abs(c.y-cam.y)<Rv)drawCar(c);}
+  drawCranes(Rv,1);
   drawRainLights(Rv);
   drawDecoDyn(Rv);
   drawGantry(tr,Rv);drawPitGuide(tr,Rv);drawPitLight(tr,Rv);drawFlagMarshal(tr,Rv);
@@ -3239,11 +3278,11 @@ function drawAheadHint(cx,cy,z){if(!COMPACT||PORTRAIT||attract||ui.replay||!R||(
     ctx.restore();break;}}
 function drawSpeedFX(cx,cy,dt){
   const p=R.player;if(!p||p.dnf)return;const kmh=Math.hypot(p.vx,p.vy)*KMH;
-  const k=clamp((kmh-200)/130,0,1)*(1+0.4*(p.slip||0)+(p.drsOpen?0.3:0));
+  const k=clamp((kmh-(p.kersOn?150:200))/130,0,1)*(1+0.4*(p.slip||0)+(p.drsOpen?0.3:0)+(p.kersOn?0.6:0));
   while(SPD_ST.length<34)SPD_ST.push({a:Math.random()*6.283,d:Math.random(),w:0.6+Math.random()*1.2,l:0.5+Math.random()});
   if(k<=0.01)return;
   const Rm=Math.hypot(VW,VH)*0.5,R0=Math.min(VW,VH)*0.36,sp=1.6+2.4*k;
-  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.strokeStyle='#fff';ctx.lineCap='round';
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.strokeStyle=p.kersOn?'#8fdcff':'#fff';ctx.lineCap='round';
   for(const s of SPD_ST){s.d+=dt*sp*(0.6+s.l*0.6);if(s.d>1){s.d=0;s.a=Math.random()*6.283;s.w=0.6+Math.random()*1.2;s.l=0.5+Math.random();}
     const r1=R0+(Rm-R0)*s.d,r2=r1+(30+70*k)*s.l,ca=Math.cos(s.a),sa=Math.sin(s.a);
     ctx.globalAlpha=Math.min(0.22,0.16*k)*Math.sin(Math.PI*s.d);ctx.lineWidth=s.w;
@@ -3754,7 +3793,7 @@ function updateCam(dt){
   const f=attract?0:Math.pow(Math.min(1,sp/VMAX),1.15);
   /* v55: móvil en horizontal: la pantalla es baja. Yendo hacia arriba/abajo de la pantalla (o con cámara giratoria) se aleja hasta un 22 % para ver más por delante */
   const land=COMPACT&&!PORTRAIT;if(land){const vert=sp>40?Math.abs(rot?1:p.vy/sp):0;ui.vertS=(ui.vertS||0)+(vert-(ui.vertS||0))*Math.min(1,2*dt);}
-  const zk=COMPACT?(mz>1?0.3:0.42):0.36,tz=(rot?base*(1-(zk-0.01)*f):base*(0.98-zk*f))*(p.drsOpen?0.93:1)*(land?1-0.22*(ui.vertS||0)*(0.4+0.6*f):1);
+  const zk=COMPACT?(mz>1?0.3:0.42):0.36,tz=(rot?base*(1-(zk-0.01)*f):base*(0.98-zk*f))*(p.drsOpen?0.93:1)*(p.kersOn?0.96:1)*(land?1-0.22*(ui.vertS||0)*(0.4+0.6*f):1);
   cam.z+=(tz-cam.z)*Math.min(1,(tz<cam.z?1.4:2.2)*dt);
   const look=(COMPACT?(rot?0.22+0.26*f:0.26+0.28*f):(rot?0.14+0.14*f:0.2+0.17*f))*(land&&!rot?1.45:1),tx=p.x+p.vx*look,ty=p.y+p.vy*look,k=Math.min(1,(rot?10:4)*dt);
   cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;
@@ -4060,6 +4099,7 @@ function drawPerf(){if(!settings.perf)return;const L=['fps '+Math.round(PERF.fps
 function frameInner(now){
   perfFrame(now);const dt=Math.min(0.05,(now-last)/1000);last=now;
   if(R&&ui.replay){replayFrame(dt);render(dt);audioUpdate();return;}
+  if(R&&!paused&&ui.resumeT>0){ui.resumeT-=dt;updateCam(0);render(0);drawResumeCd();audioUpdate();return;}
   if(R&&!paused){
     // v45: cámara lenta breve en los accidentes cercanos
     const slow=(ui.slowT||0)>0?0.3:1;if(slow<1)ui.slowT-=dt;

@@ -303,7 +303,7 @@ function wetNeed(R,c){if(!R.weather||R.weather.type==='dry')return 0;const lap=(
 /* v61: la pista se seca más despacio (antes en ~1 min pasaba de encharcada a casi seca) */
 /* v65: duración de cada sesión de clasificación según la vuelta del circuito (los minutos elegidos valen para una vuelta de 90 s; como mínimo 3,3 vueltas) */
 function qTimeFor(lap,min){return Math.round(Math.max(min*60*Math.max(1,lap/90),3.3*lap));}
-let HITE=0.22,SLICKW=0.45,SLK=0.3,SLKW=0.13,WGRIP=0,WLOCK=0.67,WSLIDE=0.08, /* v68: el jugador ya no tiene menos agarre que los bots con agua (antes 0.08) y el pico es la mitad de traicionero (0.15) */ /* v66: lluvia un tercio menos resbaladiza (antes 0.2, 0.12, 1, 0.22) */ PITCLOSE=35,QGAP=4,HAZ=1,HAZD=70,HAZV=200,HAZA=230,PITHIT=1,WOSCR=0.12,WOAX=0.6,SCDEC=110,SCPASS=4,BOTGK=2, BOTPL=1, /* v62: bots con la física del jugador */ HITYK0=25,HITYM0=1.0,HITMU=0.45,PUNT0=45,PUNTW=150, /* v62: golpes */ DRYK=0.006,CNK0=1,CNKD=0.04,CNKMIN=1, /* v61: aprendizaje por curvas probado y desactivado (CNK0=1): no mejoraba en todos los circuitos */WXGAIN=5,WXK=0.55,UNDERCUT=true,UCLAPS=4,UCCOLD=1.0,REDPOW=640,REDWAIT=3.5;
+let HITE=0.22,SLICKW=0.45,SLK=0.3,SLKW=0.13,WGRIP=0,WLOCK=0.67,WSLIDE=0.08, /* v68: el jugador ya no tiene menos agarre que los bots con agua (antes 0.08) y el pico es la mitad de traicionero (0.15) */ /* v66: lluvia un tercio menos resbaladiza (antes 0.2, 0.12, 1, 0.22) */ KERSP=0.28, /* v83: KERS +28 % de potencia (antes +20 %), igual para bots y jugador */ PITCLOSE=35,QGAP=4,HAZ=1,HAZD=70,HAZV=200,HAZA=230,PITHIT=1,WOSCR=0.12,WOAX=0.6,SCDEC=110,SCPASS=4,BOTGK=2, BOTPL=1, /* v62: bots con la física del jugador */ HITYK0=25,HITYM0=1.0,HITMU=0.45,PUNT0=45,PUNTW=150, /* v62: golpes */ DRYK=0.006,CNK0=1,CNKD=0.04,CNKMIN=1, /* v61: aprendizaje por curvas probado y desactivado (CNK0=1): no mejoraba en todos los circuitos */WXGAIN=5,WXK=0.55,UNDERCUT=true,UCLAPS=4,UCCOLD=1.0,REDPOW=640,REDWAIT=3.5;
 function wxPlan(R){const Wt=R.weather;if(R.wxP&&Math.abs(R.wxP.t-Wt.t)<4)return R.wxP;
   const lap=(R.est&&R.est.lap)||90,st=10,H=Math.max(200,lap*3.2);let w=R.meanWet||0,tg=w;const a=[w];
   for(let t=st,i=1;t<=H;t+=st,i++){if(i%2===1)tg=forecastWet(R,[t]);w=clamp(w+(tg-w)*(tg>w?0.07:DRYK)*st,0,1);a.push(w);}
@@ -376,6 +376,25 @@ function locate(tr,c){
 }
 /* v65: accidente en el pit lane → se cierra (semáforo rojo en la entrada) hasta que retiran el coche y los restos (PITCLOSE s).
    Los bots no entran; si entras tú en carrera, +10 s. Lo que ya estaba dentro sigue. */
+/* v83: grúa. Un coche retirado (destrozado o averiado) se queda donde está, visible y sólido, hasta que una grúa
+   llega desde fuera de la pista, lo levanta y se lo lleva (antes se volvía transparente o desaparecía de golpe). */
+const CRANE_WAIT=5,CRANE_IN=4,CRANE_LIFT=3,CRANE_OUT=5,CRANE_BOOM=34;
+function craneAt(k,t){const u=t-k.t0,e=x=>x<0?0:x>1?1:x*x*(3-2*x);
+  if(u<CRANE_IN){const q=e(u/CRANE_IN);return{x:k.hx+(k.sx-k.hx)*q,y:k.hy+(k.sy-k.hy)*q,a:k.a,lift:0,carry:false,done:false,on:u>=0};}
+  if(u<CRANE_IN+CRANE_LIFT)return{x:k.sx,y:k.sy,a:k.a,lift:(u-CRANE_IN)/CRANE_LIFT,carry:false,done:false,on:true};
+  const q=e((u-CRANE_IN-CRANE_LIFT)/CRANE_OUT);return{x:k.sx+(k.hx-k.sx)*q,y:k.sy+(k.hy-k.sy)*q,a:k.a,lift:1,carry:true,done:q>=1,on:true};}
+function craneStep(R,dt){if(R.phase==='formation'||R.red)return;const tr=R.tr;
+  for(const c of R.cars){if(!c.dnf||c.gone||c.finished||c.cleared&&!c.crane)continue;
+    let k=c.crane;
+    if(!k){if(onPitLane(tr,c)||Math.hypot(c.vx,c.vy)>15||(c.fire&&R.t<c.fire)){c.stopT=null;continue;}
+      if(c.stopT==null)c.stopT=R.t;if(R.t-c.stopT<CRANE_WAIT)continue;
+      const i=c.idx,sg=Math.sign(c.lat)||1,hl=sg*(Math.max(Math.abs(c.lat),W)+170),hx=tr.xs[i]+tr.nx[i]*hl,hy=tr.ys[i]+tr.ny[i]*hl;
+      let dx=c.x-hx,dy=c.y-hy;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;
+      k=c.crane={t0:R.t,hx,hy,sx:c.x-dx*CRANE_BOOM,sy:c.y-dy*CRANE_BOOM,dx,dy,a:Math.atan2(dy,dx),cx:c.x,cy:c.y};}
+    const p=craneAt(k,R.t);c.lift=p.lift;
+    if(p.lift>0){c.cleared=true;c.vx=c.vy=0;c.av=0;}
+    if(p.carry){c.x=p.x+k.dx*CRANE_BOOM;c.y=p.y+k.dy*CRANE_BOOM;}
+    if(p.done){c.gone=true;c.x=-1e5;c.y=-1e5;c.vx=c.vy=0;}}}
 function pitClosure(R){if(!(R.mode==='race'||R.liveQ)||R.phase==='formation')return;const tr=R.tr;
   for(const c of R.cars){if(c.gone||c.pcDone||!c.dnf)continue;if(!c.wrecked&&Math.hypot(c.vx,c.vy)>20)continue;if(!onPitLane(tr,c))continue;
     c.pcDone=true;const until=R.t+PITCLOSE;if(!R.pitClosed){R.pitClosed={until,who:c.name};if(R.fx)R.events.push({type:'pit_closed',car:c});}else R.pitClosed.until=Math.max(R.pitClosed.until,until);
@@ -973,7 +992,7 @@ function physicsSim(R,c,dt){
   // --- longitudinal ---
   const skillP=c.isPlayer?1:Math.pow(Math.min(1,c.skill),0.75); /* v68: el nivel ya no da más motor que el tuyo (con la adaptativa, hasta +11 % de potencia: se iban en recta); por debajo de 1, la mitad de efecto que antes. El ritmo de los buenos sale del agarre (BOTGK) */
   const hot=c.temp>124?0.93:1,EM=EMODES[c.emode==null?1:c.emode];
-  const P=PWR*(c.cf?c.cf.pwr:1)*skillP*hot*EM.p*(c.eng<0.25?0.94:1)*(1+(c.kersOn?0.2:0))*(c.dRear>0?1-0.12*c.dRear:1)*(c.punct?0.7:1);
+  const P=PWR*(c.cf?c.cf.pwr:1)*skillP*hot*EM.p*(c.eng<0.25?0.94:1)*(1+(c.kersOn?KERSP:0))*(c.dRear>0?1-0.12*c.dRear:1)*(c.punct?0.7:1);
   const vTop=c.wheelOff!=null?230:VMAX*(0.93+0.12*c.gearS)*1.05;           // limitador según desarrollo (sin una rueda, el coche se arrastra: ~125 km/h como mucho)
   let ax=0,drive=0,brk=0,revStop=false;
   const tracCap=TRAC*G*(1.12-0.24*c.gearS)*Math.min(1,tyreGrip(c)*S.grip*1.15)/massF; // tracción "de serie" (bots y control de tracción del jugador)
@@ -1615,10 +1634,10 @@ function stepRace(R,dt){
   if(R.standings)blueFlags(R,dt);
   evoStep(R,dt);stewardsStep(R);
   R.toT=(R.toT||0)+dt;if(R.toT>0.5){R.toT=0;teamOrders(R);rivalStep(R,0.5);}
-  stepDebris(R,dt);pitClosure(R);
-  for(const c of cars)if(c.cleared&&!c.gone&&R.t>c.clearAt){c.gone=true;c.x=-1e5;c.y=-1e5;c.vx=c.vy=0;}
+  stepDebris(R,dt);pitClosure(R);craneStep(R,dt);
+  for(const c of cars)if(c.cleared&&!c.gone&&!c.crane&&c.clearAt!=null&&R.t>c.clearAt){c.gone=true;c.x=-1e5;c.y=-1e5;c.vx=c.vy=0;}
   // banderas amarillas: coche parado, trompeado o fuera de pista → zona de precaución
-  if(R.phase==='race'){R.yellow.length=0;for(const c of cars){if(c.pit||c.finished)continue;const v=Math.hypot(c.vx,c.vy);
+  if(R.phase==='race'){R.yellow.length=0;for(const c of cars){if(c.pit||c.finished||c.gone)continue;const v=Math.hypot(c.vx,c.vy);
     if((c.dnf||c.engineDead||c.recover>0||(c.off&&v<120)||(v<40&&R.t>4))&&Math.abs(c.lat)<W+200)R.yellow.push(c.idx);}}
   // trazada: dónde pasan los coches de verdad (media de los bots) → ahí se seca antes al dejar de llover
   for(const c of cars)if(c.bot&&!c.pit&&!c.dnf&&!c.off){const i=c.idx;R.lineLat[i]+=(c.lat-R.lineLat[i])*0.08;}
@@ -1649,14 +1668,14 @@ function stepRace(R,dt){
     if(c.dnf){c.throttle=0;c.brake=c.wrecked&&!c.cleared?0.05:1;c.steer=0;
       /* v46: el chasis destrozado no frena: se arrastra sobre el fondo plano con la inercia que llevaba (poco roce en asfalto, mucho en la grava) */
       if(c.wrecked&&!c.cleared){const v=Math.hypot(c.vx,c.vy);if(v>1){const mu=(c.surf==='gravel'?2.2:c.surf==='grass'?0.7:0.42)*G*((c.air||0)>0?0.2:1),dv=Math.min(v,mu*dt);c.vx-=c.vx/v*dv;c.vy-=c.vy/v*dv;}}
-      if(Math.abs(c.lat)<W+70&&!c.pit&&!c.wrecked){const sg=Math.sign(c.lat)||1,i=c.idx,mv=40*dt;c.x+=tr.nx[i]*sg*mv;c.y+=tr.ny[i]*sg*mv;}}
+      if(Math.abs(c.lat)<W+70&&!c.pit&&!c.wrecked&&!(c.lift>0)){const sg=Math.sign(c.lat)||1,i=c.idx,mv=40*dt;c.x+=tr.nx[i]*sg*mv;c.y+=tr.ny[i]*sg*mv;}}
     else if(c.engineDead&&c.bot){c.recover=0;c.stuckT=0;c.throttle=0;c.brake=0.35;const la=(c.idx+12)%N;steerTo(c,tr,la,(Math.sign(c.lat)||1)*(W+50));}
     else if(c.pit)pitControl(R,c,dt);
     else if(c.bot)botControl(R,c,dt);
     else playerControl(R,c,dt);
     physics(R,c,dt);
   }
-  const solid=c=>(PITHIT?c.pit!=='service':!c.pit)&&!c.gone&&(!c.dnf||c.wrecked); /* v64: en el pit lane también hay contacto contigo (no en el garaje) */
+  const solid=c=>(PITHIT?c.pit!=='service':!c.pit)&&!c.gone&&!(c.lift>0)&&(!c.dnf||c.wrecked||Math.abs(c.lat)>W+KERB+10); /* v83: el averiado, ya apartado, también es sólido hasta que lo levanta la grúa */ /* v64: en el pit lane también hay contacto contigo (no en el garaje) */
   for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)if(solid(cars[i])&&solid(cars[j])&&(!(cars[i].pit||cars[j].pit)||!cars[i].bot||!cars[j].bot)&& /* v64: en el pit lane solo chocas tú (entre bots salían del garaje a la vez y se destrozaban) */!(cars[i].dnf&&cars[j].dnf)&&!cars[i].finished&&!cars[j].finished)collidePair(R,cars[i],cars[j]); // tras la bandera, los que ruedan de vuelta no chocan con los que aún terminan
   for(const c of cars){
     const prev=c.idx;locate(tr,c);
