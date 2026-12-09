@@ -15,7 +15,7 @@ function gripLat(c,v,R){ // aceleración lateral máxima (px/s²)
   const wf=0.75+0.5*(c.wing==null?0.5:c.wing),S=SURF[c.surf];
   const cf=c.cf||{aero:1,mech:1};
   const aero=AERO*cf.aero*wf*Math.min(1.2,(v/VMAX)*(v/VMAX))*(paved(c.surf)?1:0.3)/(1+0.14*c.fuel/TANK);
-  return G*(MECH*cf.mech*S.grip*trackGrip(R,c)+aero*(1-0.55*(c.dFloor||0)))*tyreGrip(c)*(1-0.15*c.dWing)*(1-0.12*c.dSusp)*(c.punct&&c.wheelOff==null?0.55:1)*(c.ooc>R.t?0.5:1)*(c.wrecked&&!c.cleared?0.12:1)*(WGRIP&&c.isPlayer&&!c.bot&&paved(c.surf)?1-WGRIP*Math.min(1,(c.wet||0)*1.6):1); /* v65: el agua en el asfalto también resta agarre (solo jugador; los bots ya tienen su ritmo de mojado medido) */
+  return G*(MECH*cf.mech*S.grip*trackGrip(R,c)+aero*(1-0.55*(c.dFloor||0)))*tyreGrip(c)*(1-0.15*c.dWing)*(1-0.12*c.dSusp)*(c.punct&&c.wheelOff==null?0.55:1)*(c.ooc>R.t?0.5:1)*(c.wrecked&&!c.cleared?0.12:1)*debrisGrip(R,c)*(WGRIP&&c.isPlayer&&!c.bot&&paved(c.surf)?1-WGRIP*Math.min(1,(c.wet||0)*1.6):1); /* v65: el agua en el asfalto también resta agarre (solo jugador; los bots ya tienen su ritmo de mojado medido) */
 }
 // v45: temperatura (c.bT, °C) y desgaste (c.bW, 0-1) de los frenos de carbono.
 // Fríos (<250 °C) muerden menos; muy calientes (>950 °C) pierden eficacia; gastados, algo menos de frenada.
@@ -1372,15 +1372,35 @@ function teamOrders(R){
 function trackGrip(R,c){
   if(!R||!R.evo)return 1;const al=Math.abs(c.lat);
   const rubber=1+0.045*R.evo.rubber*(1-(R.weather&&R.weather.type!=='dry'?(R.meanWet||0)*2:0));
-  const off=al>W*0.55?clamp((al-W*0.55)/(W*0.35),0,1):0;          // fuera de la línea buena
-  return rubber*(1-0.08*R.evo.marbles*off);
+  return rubber;
 }
+/* v84: «marbles» (bolitas de goma) fuera de la TRAZADA (antes se medía desde el centro de la pista: tras la v46 la trazada va por los bordes)
+   y goma pegada a los neumáticos tras pisarlos (c.pick, se limpia en unas curvas). Grava que los coches arrastran a la pista al volver
+   de una escapatoria (R.grav: manchas que se barren al pasar y se van solas en unos minutos). Igual para bots y jugador. */
+let MARBK=0.10,MARBIN=34,MARBW=26,PICKK=0.06,GRAVK=0.15,GRAVR=22;
+function marbOff(R,c){const tr=R.tr;if(!R.evo||!tr.rl||!paved(c.surf)||Math.abs(c.lat)>W+KERB)return 0;return clamp((Math.abs(c.lat-tr.rl[c.idx])-MARBIN)/MARBW,0,1);}
+function debrisGrip(R,c){if(!R||!R.evo)return 1;let k=(1-MARBK*R.evo.marbles*marbOff(R,c))*(1-PICKK*(c.pick||0));
+  const G=R.grav;if(G&&G.length&&paved(c.surf)){const N=R.tr.N,sp=R.tr.sp;for(const g of G){const di=Math.abs(((c.idx-g.i+N/2)%N+N)%N-N/2)*sp;if(di<GRAVR&&Math.abs(c.lat-g.lat)<GRAVR)k*=1-GRAVK*g.amt;}}
+  return k;}
+function debrisStep(R,dt){const tr=R.tr,N=tr.N;if(!R.grav)R.grav=[];const G=R.grav;
+  for(const c of R.cars){if(c.gone||c.pit)continue;const v=Math.hypot(c.vx,c.vy);
+    const mo=R.evo?marbOff(R,c)*R.evo.marbles:0;c.pick=clamp((c.pick||0)+(mo>0.2?mo*0.9*dt*Math.min(1,v/150):-dt*0.22*Math.min(1,v/120)),0,1);
+    if(c.surf==='gravel'&&v>25)c.gCarry=Math.min(1,(c.gCarry||0)+dt*1.5);
+    else if(c.gCarry>0.04&&paved(c.surf)&&v>20){c.gDist=(c.gDist||0)+v*dt;if(c.gDist>14){c.gDist=0;
+        const q=G.find(g=>Math.abs(((c.idx-g.i+N/2)%N+N)%N-N/2)*tr.sp<12&&Math.abs(g.lat-c.lat)<12);
+        if(q)q.amt=Math.min(1,q.amt+c.gCarry*0.4);else{G.push({i:c.idx,lat:c.lat,x:c.x,y:c.y,amt:Math.min(1,c.gCarry*0.6),seed:(c.idx*7919+(c.lat*13|0))>>>0});if(G.length>60)G.shift();}
+        c.gCarry*=0.72;}}
+    else if(paved(c.surf))c.gCarry=Math.max(0,(c.gCarry||0)-dt*0.5);
+    // los coches barren la grava al pasar por encima
+    if(G.length&&v>40&&paved(c.surf))for(const g of G){const di=Math.abs(((c.idx-g.i+N/2)%N+N)%N-N/2)*tr.sp;if(di<GRAVR&&Math.abs(c.lat-g.lat)<GRAVR)g.amt-=dt*0.35;}}
+  for(const g of G)g.amt-=dt*(R.sc&&R.sc.phase!=='gone'?0.02:0.003); /* con safety car, los comisarios barren */
+  if(G.length&&G.some(g=>g.amt<=0.03))R.grav=G.filter(g=>g.amt>0.03);}
 function evoStep(R,dt){
   if(!R.evo)R.evo={rubber:R.mode==='race'?0.35:0.1,marbles:0,dist:0};
   let d=0;for(const c of R.cars)if(!c.dnf&&!c.pit)d+=Math.hypot(c.vx,c.vy)*dt;
   R.evo.dist+=d;const laps=R.evo.dist/R.tr.len;
   R.evo.rubber=Math.min(1,R.evo.rubber+d/R.tr.len*0.012*(1-(R.meanWet||0)));   // ~80 vueltas de coche para engomar del todo
-  R.evo.marbles=Math.min(1,R.evo.marbles+d/R.tr.len*(R.mode==='race'?0.006:0.002));
+  R.evo.marbles=Math.min(1,R.evo.marbles+d/R.tr.len*(R.mode==='race'?0.009:0.002));
   if((R.meanWet||0)>0.3){R.evo.rubber*=Math.exp(-0.01*dt);R.evo.marbles*=Math.exp(-0.05*dt);}
 }
 // ---------- comisarios: quién provoca un toque ----------
@@ -1552,7 +1572,7 @@ function scStep(R,dt){
 function redFlagCheck(R,c,power){if(R.mode!=='race'||R.red||R.redDone||R.liveQ||R.phase!=='race')return;const lead=R.standings&&R.standings[0];if(!lead||R.laps-lead.lap<2)return;
   R.wreckLog=(R.wreckLog||[]).filter(t=>R.t-t<8);R.wreckLog.push(R.t);
   if(power>REDPOW||(c.tumble&&c.fire&&power>520)||R.wreckLog.length>=3){R.red={t0:R.t,who:c};if(R.fx)R.events.push({type:'red_flag',car:c});}}
-function redFlagRestart(R){const tr=R.tr,N=tr.N;R.red=null;R.redDone=true;R.sc=null;R.debris=[];R.wxP=null;
+function redFlagRestart(R){const tr=R.tr,N=tr.N;R.red=null;R.redDone=true;R.sc=null;R.debris=[];R.grav=[];R.wxP=null;
   const lead=R.standings[0],full=lead.lap<=1;let k=0;
   for(const c of R.standings){if(c.dnf||c.finished){if(c.wrecked&&!c.gone){c.gone=true;c.x=-1e5;c.y=-1e5;c.vx=c.vy=0;}continue;}
     const g=gridSlot(tr,k++),i=g.idx;c.x=tr.xs[i]+tr.nx[i]*g.lat;c.y=tr.ys[i]+tr.ny[i]*g.lat;c.a=tr.ang[i];c.vx=c.vy=0;c.r=0;c.av=0;c.yaw=0;c.idx=i;c.lat=g.lat;
@@ -1634,7 +1654,7 @@ function stepRace(R,dt){
   if(R.standings)blueFlags(R,dt);
   evoStep(R,dt);stewardsStep(R);
   R.toT=(R.toT||0)+dt;if(R.toT>0.5){R.toT=0;teamOrders(R);rivalStep(R,0.5);}
-  stepDebris(R,dt);pitClosure(R);craneStep(R,dt);
+  stepDebris(R,dt);pitClosure(R);craneStep(R,dt);debrisStep(R,dt);
   for(const c of cars)if(c.cleared&&!c.gone&&!c.crane&&c.clearAt!=null&&R.t>c.clearAt){c.gone=true;c.x=-1e5;c.y=-1e5;c.vx=c.vy=0;}
   // banderas amarillas: coche parado, trompeado o fuera de pista → zona de precaución
   if(R.phase==='race'){R.yellow.length=0;for(const c of cars){if(c.pit||c.finished||c.gone)continue;const v=Math.hypot(c.vx,c.vy);

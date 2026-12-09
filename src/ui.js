@@ -238,7 +238,10 @@ function gfxFor(tr){
     // escapatorias exteriores: grava u hormigón, por tramos, al lado de fuera de cada curva
     /* v46: goma en la trazada: dos huellas por donde pasan las ruedas de los coches (tr.rl) */
     ch.rub=new Path2D();if(tr.rl)for(const o of [-6.5,6.5]){for(let q=j0;q<=j1;q++){const i=q%N,l=tr.rl[i]+o,x=tr.xs[i]+tr.nx[i]*l,y=tr.ys[i]+tr.ny[i]*l;q===j0?ch.rub.moveTo(x,y):ch.rub.lineTo(x,y);}}
-    ch.marb=new Path2D();for(const sg of [1,-1]){for(let q=j0;q<=j1;q++){const i=q%N,l=sg*W*0.8,x=tr.xs[i]+tr.nx[i]*l,y=tr.ys[i]+tr.ny[i]*l;q===j0?ch.marb.moveTo(x,y):ch.marb.lineTo(x,y);}}
+    /* v84: marbles: bolitas de goma a los lados de la TRAZADA (más por fuera de las curvas), no a una distancia fija del centro */
+    ch.marb=new Path2D();{const rr=rng(j0*977+tr.N);for(let q=j0;q<=j1;q++){const i=q%N,base=tr.rl?tr.rl[i]:0,cv=tr.corner&&tr.corner[i],os=tr.outSide?(tr.outSide[i]||1):1;
+      for(const sg of [1,-1]){const n=(cv?(sg===os?5:2):2)*(rr()<0.8?1:0);for(let m=0;m<n;m++){let l=base+sg*(MARBIN+2+rr()*28);if(Math.abs(l)>W-3)continue;
+        const x=tr.xs[i]+tr.nx[i]*l+(rr()-0.5)*tr.sp,y=tr.ys[i]+tr.ny[i]*l+(rr()-0.5)*tr.sp,r=0.45+rr()*0.6;ch.marb.moveTo(x+r,y);ch.marb.arc(x,y,r,0,6.283);}}}}
     ch.grav=new Path2D();ch.conc=new Path2D();ch.band=new Path2D();ch.band2=new Path2D();ch.patch=new Path2D();
     // parches de asfalto reparado (aspecto más real); deterministas por circuito
     {const Rp=rng(tr.ti*977+j0);for(let q=j0;q<j1;q+=26){if(Rp()<0.45)continue;const i0=q%N,len=8+Math.floor(Rp()*20),lat=(Rp()-0.5)*W*1.2,wd=14+Rp()*30;
@@ -1749,6 +1752,11 @@ const SPARK=(()=>{const S=32,o=document.createElement('canvas');o.width=o.height
 function sparkBurst(x,y,n,vx0,vy0,spd){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=(0.3+Math.random())*spd;spawn(x,y,vx0*0.6+Math.cos(a)*s,vy0*0.6+Math.sin(a)*s,0.25+Math.random()*0.45,1.2+Math.random(),'spark');}}
 function fxFrame(dt){
   const Rv=Math.hypot(VW,VH)/cam.z;
+  /* v84: los coches se ensucian: polvo de frenos y goma con los kilómetros (c.dirt), tierra/grava/hierba al salirse (c.mud, c.mudC); la lluvia lava algo */
+  if(R.phase==='race'&&!attract)for(const c of R.cars){if(c.gone||c.pit==='service')continue;const sp=Math.hypot(c.vx,c.vy),wt=c.wet||0;
+    c.dirt=clamp((c.dirt||0)+dt*(sp/R.tr.len*0.07+(c.brake||0)*0.003)-dt*0.004*wt,0,0.85);
+    if(!paved(c.surf)&&sp>30){c.mud=Math.min(1,(c.mud||0)+dt*0.45*Math.min(1,sp/200)*(wt>0.15?1.5:1));c.mudC=c.surf==='gravel'?(wt>0.15?'mudg':'gravel'):(wt>0.15?'mud':'grass');}
+    else if(c.mud)c.mud=Math.max(0,c.mud-dt*(0.0025+0.02*wt));}
   for(const c of R.cars){
     if(Math.abs(c.x-cam.x)>Rv||Math.abs(c.y-cam.y)>Rv)continue;
     const sp=Math.hypot(c.vx,c.vy);
@@ -1779,14 +1787,20 @@ function fxFrame(dt){
     // chispas del patín del fondo: a mucha velocidad sobre pianos o al tocar fondo frenando fuerte
     if(sp>420&&((c.surf==='kerb'&&Math.random()<0.5)||(c.brake>0.8&&Math.random()<0.25)||(c.dSusp>0.3&&Math.random()<0.3))){const fx=Math.cos(c.a),fy=Math.sin(c.a),bx=c.x-fx*6,by=c.y-fy*6;
       for(let k=0;k<2;k++)spawn(bx+(Math.random()-0.5)*6,by+(Math.random()-0.5)*6,c.vx*0.55+(Math.random()-0.5)*80,c.vy*0.55+(Math.random()-0.5)*80,0.15+Math.random()*0.25,1,'spark');}
+    /* v84: chispas del fondo plano también en las rectas: baches fijos del circuito y, con el depósito lleno, al tocar fondo a mucha velocidad */
+    if(sp>430&&paved(c.surf)&&!c.dnf&&!c.pit&&(c.wet||0)<0.3){const fx=Math.cos(c.a),fy=Math.sin(c.a),bx=c.x-fx*6,by=c.y-fy*6,bump=((c.idx*2654435761)>>>0)%31===0&&c._bumpI!==c.idx;
+      const n=bump?6+Math.floor(Math.random()*6):Math.random()<dt*(0.4+2.2*(c.fuel||0)/TANK)*(sp-430)/120?3:0;if(bump)c._bumpI=c.idx;
+      for(let k=0;k<n;k++){const p=spawn(bx+(Math.random()-0.5)*7,by+(Math.random()-0.5)*7,c.vx*(0.62+Math.random()*0.15)+(Math.random()-0.5)*70,c.vy*(0.62+Math.random()*0.15)+(Math.random()-0.5)*70,0.25+Math.random()*0.45,1+Math.random()*0.8,'spark');}}
     /* v62: estela de agua: crece con el agua y la velocidad; la nube alta (que tapa la vista al que sigue) solo cerca de la cámara */
     if(c.wet>0.12&&sp>110&&paved(c.surf)){const amt=Math.min(1.5,c.wet*1.8*(sp/380));let m=amt;const near=Math.hypot(c.x-cam.x,c.y-cam.y)<Rv*0.6;
       while(m>0){if(particles.length<620&&Math.random()<m){const w=rearWheels(c)[Math.random()<0.5?0:1],big=near&&Math.random()<0.4;const p=spawn(w[0],w[1],c.vx*(big?0.5:0.32)+(Math.random()-0.5)*60,c.vy*(big?0.5:0.32)+(Math.random()-0.5)*60,big?0.9+c.wet*0.9:0.45+c.wet*0.4,big?10:6.5,'spray');if(big)p.grow=26;}m-=1;}
       wakeAdd(c);}
     else c._wk=null;
-    if(!paved(c.surf)&&sp>60&&Math.random()<0.8){const w=rearWheels(c)[Math.random()<0.5?0:1];spawn(w[0],w[1],c.vx*0.3+(Math.random()-0.5)*60,c.vy*0.3+(Math.random()-0.5)*60,0.7,3+Math.random()*3,c.surf==='gravel'?'gravel':'dirt');
-      // nube de polvo/tierra
-      if(Math.random()<0.6){const p=spawn(w[0],w[1],c.vx*0.15+(Math.random()-0.5)*40,c.vy*0.15+(Math.random()-0.5)*40,1.4+Math.random(),6+Math.random()*4,c.surf==='gravel'?'dust':'dirtcloud');p.grow=18;}}
+    if(!paved(c.surf)&&sp>60&&Math.random()<0.8){const w=rearWheels(c)[Math.random()<0.5?0:1],wetG=(c.wet||0)>0.15;spawn(w[0],w[1],c.vx*0.3+(Math.random()-0.5)*60,c.vy*0.3+(Math.random()-0.5)*60,0.7,3+Math.random()*3,c.surf==='gravel'?'gravel':'dirt');
+      /* v84: piedras que salen despedidas a los lados (más cuanto más rápido) */
+      if(c.surf==='gravel'&&sp>140&&Math.random()<0.6){const fx=Math.cos(c.a),fy=Math.sin(c.a);for(let k=0;k<2;k++){const sd=Math.random()<0.5?1:-1,lv=60+Math.random()*sp*0.35;spawn(w[0],w[1],c.vx*0.45-fy*sd*lv,c.vy*0.45+fx*sd*lv,0.5+Math.random()*0.6,2+Math.random()*2,'gravel');}}
+      // nube de polvo/tierra: en seco, grande y que se queda flotando; en mojado, poca (barro)
+      if(Math.random()<(wetG?0.15:0.75)){const p=spawn(w[0],w[1],c.vx*0.15+(Math.random()-0.5)*40,c.vy*0.15+(Math.random()-0.5)*40,wetG?1.2:2+Math.random()*1.6,wetG?5:7+Math.random()*5,c.surf==='gravel'?'dust':'dirtcloud');p.grow=wetG?10:26;}}
   }
   for(const ev of R.events){
     if(ev.type==='hit'){sparkBurst(ev.x,ev.y,Math.min(40,6+Math.round(ev.power/12)),0,0,120+ev.power*0.8);
@@ -2637,6 +2651,19 @@ function drawCranes(Rv,pass){const NOW=ui.replay&&ui.replay.curT!=null?ui.replay
       const on=(performance.now()/260|0)%2;ctx.fillStyle=on?'#ffb300':'#7a5200';ctx.beginPath();ctx.arc(16,0,2.2,0,7);ctx.fill();
       if(on){ctx.fillStyle='rgba(255,180,0,.18)';ctx.beginPath();ctx.arc(16,0,9,0,7);ctx.fill();}}
     ctx.restore();}}
+/* v84: sprite del coche con suciedad encima (solo sobre la carrocería: source-atop). Se rehace solo si cambia el nivel. */
+const MUDCOL={gravel:['#bba57c','#a08b63'],mudg:['#7d6a4c','#6a5838'],grass:['#55602c','#6b5a35'],mud:['#4e3e28','#5d4a30']};
+function dirtyOf(c,base){const d=Math.round((c.dirt||0)*6),m=Math.round((c.mud||0)*6);if(!d&&!m||!base||!base.width)return base;
+  const key=d+'|'+m+'|'+(c.mudC||'')+'|'+((c.dWing||0)*4|0)+'|'+((c.dRear||0)*4|0)+'|'+(c.wrecked?1:0)+(c.rwOff?1:0)+(c.wheelOff!=null?c.wheelOff:9)+'|'+(c.drsOpen?1:0);
+  const o=c._ds;if(o&&o.base===base&&o.key===key)return o.cv;
+  const w=base.width,h=base.height,cv=o&&o.cv.width===w&&o.cv.height===h?o.cv:document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');
+  g.clearRect(0,0,w,h);g.drawImage(base,0,0);g.globalCompositeOperation='source-atop';const rr=rng((c.id||1)*7349+13),U=w/DW;
+  if(d){const k=d/6,gr=g.createLinearGradient(0,0,w*0.75,0);gr.addColorStop(0,'rgba(58,50,42,'+(0.42*k)+')');gr.addColorStop(1,'rgba(58,50,42,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);
+    for(const [wx,wy] of [[13.4,5.5],[13.4,-5.5],[-11,5.4],[-11,-5.4]]){const x=(wx+DW/2)*U,y=(wy+DH/2)*U,rg=g.createRadialGradient(x,y,0,x,y,4.5*U);rg.addColorStop(0,'rgba(40,34,30,'+(0.5*k)+')');rg.addColorStop(1,'rgba(40,34,30,0)');g.fillStyle=rg;g.fillRect(x-5*U,y-5*U,10*U,10*U);}
+    g.strokeStyle='rgba(50,44,38,'+(0.22*k)+')';g.lineWidth=0.5*U;for(let i=0;i<10;i++){const y=(0.15+rr()*0.7)*h,x0=rr()*w*0.4;g.beginPath();g.moveTo(x0,y);g.lineTo(x0+(0.2+rr()*0.4)*w,y+(rr()-0.5)*U);g.stroke();}}
+  if(m){const cols=MUDCOL[c.mudC||'grass'],n=Math.round(10+m*10);for(let i=0;i<n;i++){const x=Math.pow(rr(),1.4)*0.9*w,sd=rr()<0.5?1:-1,y=h/2+sd*(0.2+rr()*0.3)*h,r=(0.25+rr()*0.55)*U;
+      g.fillStyle=cols[i%2];g.globalAlpha=Math.min(0.9,0.3+m/6*0.6);g.beginPath();g.ellipse(x,y,r*(1.2+rr()),r,0,0,6.283);g.fill();if(rr()<0.6){g.fillRect(x-r*4,y-0.15*U,r*4,0.3*U);}}g.globalAlpha=1;}
+  g.globalCompositeOperation='source-over';c._ds={base,key,cv};return cv;}
 function drawCar(c0){
   const NOW=ui.replay&&ui.replay.curT!=null?ui.replay.curT:(R?R.t:0);
   // v45: en una repetición, antes del golpe el coche se ve entero
@@ -2655,8 +2682,8 @@ function drawCar(c0){
     const rl=-clamp(c.roll||0,-4,4)*0.45,SV=sunVec(),ca=Math.cos(c.a),sa=Math.sin(c.a),sx=SV.x*ca+SV.y*sa,sy=-SV.x*sa+SV.y*ca; /* v45: sombra hacia donde marca el sol */
     ctx.fillStyle='rgba(0,0,0,'+(SV.a-0.02)+')';ctx.beginPath();ctx.ellipse(sx*0.8,sy*0.8+rl,19.5+Math.abs(sx)*0.3,7.6+Math.abs(sy)*0.15,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(0,0,0,'+(SV.a-0.02)+')';ctx.beginPath();ctx.ellipse(sx*0.5,sy*0.5+rl*0.7,17,6.2,0,0,Math.PI*2);ctx.fill();
     if(settings.carStyle===2&&!C3.st)c3Load();const s3=settings.carStyle===2&&C3.st===2?c3Sprite(c):null; /* v66: coche 3D */
-    if(s3){c3FrontWheels(c,c.wrecked);ctx.drawImage(s3,-DW/2,-DH/2,DW,DH);}
-    else{if(!c.wrecked)drawFrontWheels(c);ctx.drawImage(realCar(c),-DW/2,-DH/2,DW,DH);}}
+    if(s3){c3FrontWheels(c,c.wrecked);ctx.drawImage(dirtyOf(c,s3),-DW/2,-DH/2,DW,DH);}
+    else{if(!c.wrecked)drawFrontWheels(c);ctx.drawImage(dirtyOf(c,realCar(c)),-DW/2,-DH/2,DW,DH);}}
   else if(sv){ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(1,3,18.5,7,0,0,Math.PI*2);ctx.fill();ctx.drawImage(sv,-DW/2,-DH/2,DW,DH);}
 
   // v45: discos al rojo cuando los frenos van muy calientes (se ve en las cuatro ruedas)
@@ -3067,8 +3094,12 @@ function drawTrack(G,tr,Rv){
   drawWet(G,tr,Rv);
   if(R.evo&&R.evo.rubber>0.05){const a=Math.min(0.32,0.05+0.27*R.evo.rubber)*(1-Math.min(1,(R.meanWet||0)*3));if(a>0.01){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(18,16,16,'+a.toFixed(3)+')';ctx.lineWidth=4.2;
     for(const c of G.chunks)if(c.rub&&c.x1>cam.x-Rv&&c.x0<cam.x+Rv&&c.y1>cam.y-Rv&&c.y0<cam.y+Rv)ctx.stroke(c.rub);ctx.restore();}}
-  if(R.evo&&R.evo.marbles>0.05){ctx.save();ctx.setLineDash([1.2,5.5]);ctx.lineCap='round';ctx.strokeStyle=`rgba(25,22,20,${Math.min(0.55,R.evo.marbles*0.7)})`;ctx.lineWidth=7;
-    for(const c of G.chunks)if(c.x1>cam.x-Rv&&c.x0<cam.x+Rv&&c.y1>cam.y-Rv&&c.y0<cam.y+Rv)ctx.stroke(c.marb);ctx.restore();}
+  if(R.evo&&R.evo.marbles>0.05){ctx.save();ctx.fillStyle=`rgba(22,19,17,${Math.min(0.62,R.evo.marbles*0.8)})`;
+    for(const c of G.chunks)if(c.x1>cam.x-Rv&&c.x0<cam.x+Rv&&c.y1>cam.y-Rv&&c.y0<cam.y+Rv)ctx.fill(c.marb);ctx.restore();}
+  /* v84: grava arrastrada a la pista: piedrecitas que se van barriendo */
+  if(R.grav&&R.grav.length){ctx.save();for(const g of R.grav){if(Math.abs(g.x-cam.x)>Rv||Math.abs(g.y-cam.y)>Rv)continue;const rr=rng(g.seed),n=Math.round(4+22*Math.min(1,g.amt));
+      for(let m=0;m<n;m++){const a=rr()*6.283,d=Math.sqrt(rr())*GRAVR*0.9,x=g.x+Math.cos(a)*d,y=g.y+Math.sin(a)*d,r=0.6+rr()*1.3;ctx.fillStyle=rr()<0.5?'#cbb487':'#9e8c68';ctx.globalAlpha=Math.min(1,0.35+g.amt);ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.fill();}}
+    ctx.restore();}
 }
 function drawWet(G,tr,Rv){
   if(!R.weather||R.weather.type==='dry')return;
