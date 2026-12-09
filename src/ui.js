@@ -1523,19 +1523,19 @@ function openPitMenu(){
   ui.pitComp=p.nextCompound;paused=true;R.input={up:0,down:0,left:0,right:0};ui.pitMenu=true;
   const W=R.weather&&R.weather.type!=='dry'?forecastWet(R,[0,(p.lastLap||R.est.lap)*0.8,(p.lastLap||R.est.lap)*1.6]):0;
   const sug=W>0.5?'W':W>0.13?'I':chooseCompound(Math.max(1,left-1),R.est,0.5);
-  const card=k=>{const sets=R.sets?R.sets[k]:null;return `<button class="tcard${k===ui.pitComp?' sel':''}" data-pc="${k}">${tyreSvg(k,74)}<b>${COMPOUNDS[k].name}</b>
+  const card=k=>{const sets=R.sets?R.sets[k]:null;return `<button class="tcard${k===ui.pitComp?' sel':''}" data-pc="${k}">${tyreSvg(k,74)}<b><span class="ln">${COMPOUNDS[k].name}</span><span class="sn">${({S:'Blando',M:'Medio',H:'Duro',I:'Interm.',W:'Lluvia'})[k]}</span></b>
     <span class="tbar"><i style="width:${Math.round((COMPOUNDS[k].grip-0.9)/0.2*100)}%;background:#3ddc84"></i></span><small>agarre</small>
     <span class="tbar"><i style="width:${Math.round(100-COMPOUNDS[k].wear/1.8*90)}%;background:#5aa0ff"></i></span><small>duración</small>
-    ${sets==null?'':`<em>${sets>0?sets+' nuevo'+(sets>1?'s':''):'solo usados'}</em>`}${k===sug?'<em class="sug">Recomendado</em>':''}</button>`;};
+    ${sets==null?'':`<em>${sets>0?sets+' nuevo'+(sets>1?'s':''):'solo usados'}</em>`}${k===sug?'<em class="sug"><span class="ln">Recomendado</span><span class="sn">★ recom.</span></em>':''}</button>`;};
   $('pitBody').innerHTML=`<h2>${icon('gear',26)} Parada en boxes</h2>
    <div class="hint">Vuelta ${p.lap||1} · quedan ${left} · tus gomas: ${COMPOUNDS[p.compound].name} al ${Math.round((1-p.wear)*100)} % · gasolina ${p.fuel.toFixed(1)} L (${(p.fuel/fpl).toFixed(1)} v)${W>0.05?' · radar: '+Math.round(W*100)+' % de pista mojada próximamente':''}</div>
-   <div class="tcards">${['S','M','H','I','W'].map(card).join('')}</div>
+   <div class="pmGrid${repairHtml(p)?'':' one'}"><div class="pmL"><div class="tcards">${['S','M','H','I','W'].map(card).join('')}</div>
    <div class="sec"><h3>${icon('fuel',18)} Gasolina a cargar</h3><div class="sl"><input type="range" id="pitFuel" min="0" max="${max}" step="1" value="${ui.pitFuel}" style="flex:1"><span class="v" id="pitFuelV"></span></div>
-    <div class="hint">Para terminar te harían falta ~${auto} L. Cada litro suma tiempo de parada.</div></div>
-   ${repairHtml(p)}
-    <div class="pitTime" id="pitTime"></div>
+    <div class="hint">Para terminar te harían falta ~${auto} L. Cada litro suma tiempo de parada.</div></div></div>
+   <div class="pmR">${repairHtml(p)}</div></div>
+   <div class="pmAct"><div class="pitTime" id="pitTime"></div>
    <button class="go" id="pitOk">${p.pitReq?'Actualizar parada':'Confirmar box esta vuelta'}</button>
-   <div class="row2">${p.pitReq?'<button class="btn2" id="pitCancel">Cancelar box</button>':''}<button class="btn2" id="pitBack">Seguir sin parar</button></div>`;
+   <div class="row2">${p.pitReq?'<button class="btn2" id="pitCancel">Cancelar box</button>':''}<button class="btn2" id="pitBack">Seguir sin parar</button></div></div>`;
   const upd=()=>{const L=+$('pitFuel').value;ui.pitFuel=L;$('pitFuelV').textContent=L+' L → '+((p.fuel+L)/fpl).toFixed(1)+' vueltas';
     const sel=[...document.querySelectorAll('#pitBody .rpk')].filter(x=>x.checked).map(x=>x.dataset.k);const sv=[p.repSel,p.fuelAdd];p.repSel=sel;p.fuelAdd=L;const st=serviceTimeT(p);p.repSel=sv[0];p.fuelAdd=sv[1];
     $('pitTime').innerHTML=`Parada estimada <b>${st.toFixed(1)} s</b>${sel.length?' · reparar: '+sel.map(k=>REPAIRS.find(q=>q.k===k).n.toLowerCase()).join(', '):''}${p.wheelOff!=null?' · rueda nueva':''}`;};

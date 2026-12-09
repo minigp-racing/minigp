@@ -452,6 +452,19 @@ body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
 .rmaps{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.rmaps figure{margin:0;text-align:center;font-size:12px;font-weight:700}.rmaps img{display:block;margin:0 auto 4px;border-radius:50%}
 .rmaps small{font-weight:500;color:var(--mute);font-size:10.5px}
 @media (max-width:520px){.rmaps img{width:92px;height:92px}}
+/* v81: menú de boxes en el móvil */
+.tcard .sn{display:none}
+.pmAct{position:sticky;bottom:-1px;background:linear-gradient(transparent,var(--bg1) 14px);padding-top:10px;z-index:2}
+.compact .tcard .ln{display:none}.compact .tcard .sn{display:inline}.compact .tcard b{font-size:12px;white-space:nowrap}.compact .tcard em{font-size:9.5px;white-space:nowrap}
+.compact #pitmenu .card{max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box}
+.compact .pitcard h2{font-size:18px;margin:0 0 4px}.compact .pitcard .hint{font-size:11.5px}
+.compact .pitcard .sl input[type=range]{height:28px}.compact .pmAct .go{padding:12px;font-size:15px;margin-top:6px}.compact .pmAct .row2{margin-top:6px}
+body.land #pitmenu .card{max-width:calc(100vw - 16px);width:calc(100vw - 16px);padding:10px 14px}
+body.land .pmGrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+body.land .pmGrid .sec{margin-top:6px}body.land .pmR .sec{margin-top:0}
+body.land .pmAct{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}body.land .pmAct .pitTime{grid-column:1/3;margin:0}
+body.land .pmAct .go{margin:0}body.land .pmAct .row2{margin:0;flex-wrap:nowrap}
+body.land .pmGrid.one{grid-template-columns:1fr}
 </style>
 </head>
 <body>
@@ -493,7 +506,7 @@ body.nohud .tb,body:has(#hud.hidden) .tb{display:none!important}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v80</div>
+  <div id="verTag">v81</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
@@ -3891,19 +3904,19 @@ function openPitMenu(){
   ui.pitComp=p.nextCompound;paused=true;R.input={up:0,down:0,left:0,right:0};ui.pitMenu=true;
   const W=R.weather&&R.weather.type!=='dry'?forecastWet(R,[0,(p.lastLap||R.est.lap)*0.8,(p.lastLap||R.est.lap)*1.6]):0;
   const sug=W>0.5?'W':W>0.13?'I':chooseCompound(Math.max(1,left-1),R.est,0.5);
-  const card=k=>{const sets=R.sets?R.sets[k]:null;return `<button class="tcard${k===ui.pitComp?' sel':''}" data-pc="${k}">${tyreSvg(k,74)}<b>${COMPOUNDS[k].name}</b>
+  const card=k=>{const sets=R.sets?R.sets[k]:null;return `<button class="tcard${k===ui.pitComp?' sel':''}" data-pc="${k}">${tyreSvg(k,74)}<b><span class="ln">${COMPOUNDS[k].name}</span><span class="sn">${({S:'Blando',M:'Medio',H:'Duro',I:'Interm.',W:'Lluvia'})[k]}</span></b>
     <span class="tbar"><i style="width:${Math.round((COMPOUNDS[k].grip-0.9)/0.2*100)}%;background:#3ddc84"></i></span><small>agarre</small>
     <span class="tbar"><i style="width:${Math.round(100-COMPOUNDS[k].wear/1.8*90)}%;background:#5aa0ff"></i></span><small>duración</small>
-    ${sets==null?'':`<em>${sets>0?sets+' nuevo'+(sets>1?'s':''):'solo usados'}</em>`}${k===sug?'<em class="sug">Recomendado</em>':''}</button>`;};
+    ${sets==null?'':`<em>${sets>0?sets+' nuevo'+(sets>1?'s':''):'solo usados'}</em>`}${k===sug?'<em class="sug"><span class="ln">Recomendado</span><span class="sn">★ recom.</span></em>':''}</button>`;};
   $('pitBody').innerHTML=`<h2>${icon('gear',26)} Parada en boxes</h2>
    <div class="hint">Vuelta ${p.lap||1} · quedan ${left} · tus gomas: ${COMPOUNDS[p.compound].name} al ${Math.round((1-p.wear)*100)} % · gasolina ${p.fuel.toFixed(1)} L (${(p.fuel/fpl).toFixed(1)} v)${W>0.05?' · radar: '+Math.round(W*100)+' % de pista mojada próximamente':''}</div>
-   <div class="tcards">${['S','M','H','I','W'].map(card).join('')}</div>
+   <div class="pmGrid${repairHtml(p)?'':' one'}"><div class="pmL"><div class="tcards">${['S','M','H','I','W'].map(card).join('')}</div>
    <div class="sec"><h3>${icon('fuel',18)} Gasolina a cargar</h3><div class="sl"><input type="range" id="pitFuel" min="0" max="${max}" step="1" value="${ui.pitFuel}" style="flex:1"><span class="v" id="pitFuelV"></span></div>
-    <div class="hint">Para terminar te harían falta ~${auto} L. Cada litro suma tiempo de parada.</div></div>
-   ${repairHtml(p)}
-    <div class="pitTime" id="pitTime"></div>
+    <div class="hint">Para terminar te harían falta ~${auto} L. Cada litro suma tiempo de parada.</div></div></div>
+   <div class="pmR">${repairHtml(p)}</div></div>
+   <div class="pmAct"><div class="pitTime" id="pitTime"></div>
    <button class="go" id="pitOk">${p.pitReq?'Actualizar parada':'Confirmar box esta vuelta'}</button>
-   <div class="row2">${p.pitReq?'<button class="btn2" id="pitCancel">Cancelar box</button>':''}<button class="btn2" id="pitBack">Seguir sin parar</button></div>`;
+   <div class="row2">${p.pitReq?'<button class="btn2" id="pitCancel">Cancelar box</button>':''}<button class="btn2" id="pitBack">Seguir sin parar</button></div></div>`;
   const upd=()=>{const L=+$('pitFuel').value;ui.pitFuel=L;$('pitFuelV').textContent=L+' L → '+((p.fuel+L)/fpl).toFixed(1)+' vueltas';
     const sel=[...document.querySelectorAll('#pitBody .rpk')].filter(x=>x.checked).map(x=>x.dataset.k);const sv=[p.repSel,p.fuelAdd];p.repSel=sel;p.fuelAdd=L;const st=serviceTimeT(p);p.repSel=sv[0];p.fuelAdd=sv[1];
     $('pitTime').innerHTML=`Parada estimada <b>${st.toFixed(1)} s</b>${sel.length?' · reparar: '+sel.map(k=>REPAIRS.find(q=>q.k===k).n.toLowerCase()).join(', '):''}${p.wheelOff!=null?' · rueda nueva':''}`;};
