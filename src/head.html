@@ -465,6 +465,10 @@ body.land .pmGrid .sec{margin-top:6px}body.land .pmR .sec{margin-top:0}
 body.land .pmAct{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}body.land .pmAct .pitTime{grid-column:1/3;margin:0}
 body.land .pmAct .go{margin:0}body.land .pmAct .row2{margin:0;flex-wrap:nowrap}
 body.land .pmGrid.one{grid-template-columns:1fr}
+/* v82: colocar botones táctiles */
+body.tbedit .tb{display:flex!important;outline:2px dashed #ffd23f;outline-offset:3px;z-index:80;cursor:move}body.tbedit .tb.drag{background:rgba(255,210,63,.35)}
+#tbBar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:90;display:none;gap:8px;align-items:center;background:rgba(10,12,16,.94);border:1px solid var(--line);border-left:3px solid #ffd23f;padding:8px 10px;max-width:calc(100vw - 20px);box-sizing:border-box;flex-wrap:wrap;color:#fff;font:600 13px system-ui,sans-serif}
+#tbBar small{display:block;font-weight:400;color:var(--mute);font-size:11px}#tbBar button{margin:0;padding:8px 12px;width:auto}
 </style>
 </head>
 <body>
@@ -506,7 +510,7 @@ body.land .pmGrid.one{grid-template-columns:1fr}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v81</div>
+  <div id="verTag">v82</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
@@ -547,7 +551,7 @@ body.land .pmGrid.one{grid-template-columns:1fr}
     <div id="pauseStats"></div>
     <div id="stratPause"></div>
     <button class="go" id="resume">Continuar</button>
-    <div class="pzBtns"><button class="btn2" id="pOpts">⚙ Opciones</button><button class="btn2" id="replay1">▶ Repetición</button><button class="btn2" id="restart1">↺ Reiniciar</button><button class="btn2" id="qback1">↩ Volver al garaje</button><button class="btn2" id="endq">Terminar clasificación</button><button class="btn2" id="tomenu1">Menú</button><button class="btn2 pzRet" id="retire1">Retirarse</button></div>
+    <div class="pzBtns"><button class="btn2" id="pOpts">⚙ Opciones</button><button class="btn2" id="replay1">▶ Repetición</button><button class="btn2" id="restart1">↺ Reiniciar</button><button class="btn2" id="tbEdit1">✥ Colocar botones</button><button class="btn2" id="qback1">↩ Volver al garaje</button><button class="btn2" id="endq">Terminar clasificación</button><button class="btn2" id="tomenu1">Menú</button><button class="btn2 pzRet" id="retire1">Retirarse</button></div>
     <div id="pauseKeys" class="keys"><span><kbd>B</kbd> boxes</span><span><kbd>1</kbd>-<kbd>5</kbd> neumático</span><span><kbd>E</kbd> KERS</span><span><kbd>F</kbd> DRS</span><span><kbd>Q</kbd> motor</span><span><kbd>C</kbd> cámara</span><span><kbd>T</kbd> repetición</span><span><kbd>M</kbd> sonido</span><span><kbd>P</kbd> pausa</span></div>
     </div>
     <div id="pauseOpts" class="hidden">
