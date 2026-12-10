@@ -2178,7 +2178,7 @@ function replayFrame(dt){
       if(best&&best!==r.tvp){r.tvp=best;r.tvRot=-best.a-Math.PI/2+(Math.random()-0.5)*0.9;cam.x=t.x;cam.y=t.y;cam.rot=r.tvRot;}}
     const q=r.tvp;if(q){const dx=q.x-t.x,dy=q.y-t.y,dl=Math.hypot(dx,dy)||1,m=Math.min(70,dl*0.25),tx=t.x+dx/dl*m,ty=t.y+dy/dl*m;cam.x+=(tx-cam.x)*Math.min(1,7*dt);cam.y+=(ty-cam.y)*Math.min(1,7*dt);cam.rot+=angNorm(r.tvRot-cam.rot)*Math.min(1,2*dt);}
     const base=clamp(Math.min(VW,VH)/640*1.45,0.7,2.2);cam.z+=(base*1.15-cam.z)*Math.min(1,2*dt);return;}}
-  if(r.tv){const w=0.5*clamp(1-Math.hypot(t.x-r.cx,t.y-r.cy)/700,0,1),tx=r.tv.x*w+t.x*(1-w),ty=r.tv.y*w+t.y*(1-w);cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;}else{cam.x+=(t.x-cam.x)*k;cam.y+=(t.y-cam.y)*k;}cam.rot+=angNorm(-t.a-Math.PI/2-cam.rot)*Math.min(1,4*dt);
+  if(r.tv){const w=0.5*clamp(1-Math.hypot(t.x-r.cx,t.y-r.cy)/700,0,1),tx=r.tv.x*w+t.x*(1-w),ty=r.tv.y*w+t.y*(1-w);cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;}else{cam.x+=(t.x-cam.x)*k;cam.y+=(t.y-cam.y)*k;}{const lp=r.camLP&&r.camLP.c===t?r.camLP:null,mvx=lp&&dt>0?(t.x-lp.x)/dt:Math.cos(t.a)*200,mvy=lp&&dt>0?(t.y-lp.y)/dt:Math.sin(t.a)*200;r.camLP={c:t,x:t.x,y:t.y};const s0=t.vx,s1=t.vy;t.vx=mvx;t.vy=mvy;cam.rot=camAim(t,cam.rot,dt,mvx,mvy,4);t.vx=s0;t.vy=s1;}
   const base=clamp(Math.min(VW,VH)/640*1.45,0.7,2.2);cam.z+=(base*0.9-cam.z)*Math.min(1,2*dt);
 }
 /* ---------- v74: gráficos de retransmisión en las repeticiones ---------- */
@@ -3921,6 +3921,14 @@ function drawMinimap(G){
     ctx.save();ctx.strokeStyle='rgba(255,210,63,'+(0.9*(1-ph))+')';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,6+10*ph,0,Math.PI*2);ctx.stroke();
     ctx.translate(x,y);ctx.rotate(c.a);ctx.fillStyle='#ffd23f';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-6);ctx.lineTo(-3,0);ctx.lineTo(-6,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
 }
+/* v86: cámara «detrás del coche» que no se vuelve loca en los trompos y accidentes: si el coche va cruzado, sin control o destrozado,
+   apunta hacia donde se mueve (o se queda quieta si casi está parado) y nunca gira más rápido que CAMROTMAX rad/s */
+const CAMROTMAX=2.4;
+function camAim(c,cur,dt,mvx,mvy,k){const sp=Math.hypot(mvx,mvy),ca=Math.cos(c.a),sa=Math.sin(c.a),fw=sp>1?(mvx*ca+mvy*sa)/sp:1;
+  const slide=sp>60?Math.acos(clamp(fw,-1,1)):0,back=fw<0&&sp<220&&!(c.ooc>0)&&!c.wrecked; /* marcha atrás: sigue mirando al morro */
+  const wild=!back&&(c.ooc>0||c.wrecked||c.dnf||(c.tumble&&R&&R.t<c.tumble.t0+c.tumble.dur+0.5)||slide>0.5);
+  let tgt=-c.a-Math.PI/2;if(wild){if(sp<60)return cur;tgt=-Math.atan2(mvy,mvx)-Math.PI/2;}
+  let d=angNorm(tgt-cur)*Math.min(1,(wild?2:k)*dt);const mx=CAMROTMAX*(wild?0.6:1)*dt;if(d>mx)d=mx;if(d<-mx)d=-mx;return cur+d;}
 function updateCam(dt){
   const p=R.player,sp=Math.hypot(p.vx,p.vy),rot=camMode==='rot';
   // móvil: pantalla baja, así que la cámara va más alta y mira más adelante cuando vas rápido
@@ -3939,7 +3947,7 @@ function updateCam(dt){
   if(COMPACT&&ui.hudTop){const free=ui.hudTop,lim=Math.max(30,(free-58*UI_U)*0.3)/cam.z,dx=cam.x-p.x,dy=cam.y-p.y,d=Math.hypot(dx,dy);
     if(land&&!rot){const lx=0.3*VW/cam.z;if(Math.abs(dx)>lx)cam.x=p.x+Math.sign(dx)*lx;if(Math.abs(dy)>lim)cam.y=p.y+Math.sign(dy)*lim;} /* v55: en horizontal el coche puede irse hacia un lado: se ve mucho más por delante yendo de lado */
     else if(d>lim){cam.x=p.x+dx/d*lim;cam.y=p.y+dy/d*lim;}}
-  const tr_=-p.a-Math.PI/2;cam.rot+=angNorm(tr_-cam.rot)*Math.min(1,5*dt);
+  cam.rot=camAim(p,cam.rot,dt,p.vx,p.vy,5);
 }
 
 // ---------- HUD ----------
