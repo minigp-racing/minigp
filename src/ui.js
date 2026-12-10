@@ -2844,7 +2844,8 @@ function drawStatic(ctx,G,tr,bx0,by0,bx1,by1){ // capa estática del circuito (s
   for(let k=0;k<NGAR;k++){const t=teamsOn[k];ctx.fillStyle=t?t.color:'#2c3038';ctx.fill(G.doors[k]);}
   {ctx.font='bold 13px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     for(let k=0;k<NGAR;k++){const t=teamsOn[k];if(!t||!t.teamName)continue;const m=G.tnames[k];ctx.save();ctx.translate(m.x,m.y);ctx.rotate(tr.ang[0]);{const li=logoImg(t);if(li)ctx.drawImage(li,-75,-11,22,22);}ctx.fillStyle='rgba(255,255,255,.75)';const nm=t.teamName.slice(0,22),tw=ctx.measureText(nm).width;if(tw>96)ctx.scale(96/tw,96/tw);ctx.fillText(nm,0,0);ctx.restore();}}
-  if(G.stands&&!ph&&realOf(tr)){ctx.save();ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.07)';ctx.lineWidth=44;ctx.stroke(G.stands);ctx.lineWidth=26;ctx.stroke(G.stands);ctx.lineWidth=12;ctx.stroke(G.stands);ctx.restore();drawStandsReal(ctx,G,tr);} /* v85: oclusión alrededor de las tribunas */
+  if(G.stands&&!ph&&realOf(tr)&&B3.skip){}
+  else if(G.stands&&!ph&&realOf(tr)){ctx.save();ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.07)';ctx.lineWidth=44;ctx.stroke(G.stands);ctx.lineWidth=26;ctx.stroke(G.stands);ctx.lineWidth=12;ctx.stroke(G.stands);ctx.restore();drawStandsReal(ctx,G,tr);} /* v85: oclusión alrededor de las tribunas */
   else if(G.stands&&!ph){const SV=sunVec();ctx.fillStyle='rgba(0,0,0,.25)';ctx.save();ctx.translate(SV.x*14,SV.y*14); /* v55: tribunas altas: sombra más larga (al atardecer, mucho) */ctx.fill(G.stands);ctx.restore();ctx.fillStyle=PAT.crowd;ctx.fill(G.stands);ctx.fillStyle='#d9dde3';ctx.fill(G.standsRoof);}
   }
   // pianos: blanco y rojo en el mismo trazo (sin discontinuidades entre trozos)
@@ -3032,7 +3033,7 @@ const PERF={f:{tiles:0,tileMs:0,spr:0,sprMs:0,sim:0,ren:0},hist:[],spikes:0,wors
    Cada baldosa: (1) el suelo se dibuja en 2D como siempre pero sin árboles ni edificios; (2) esa imagen es la textura (y el relieve) de un plano en una escena 3D
    con árboles y edificios de verdad, sol con sombras y luz de cielo; (3) se fotografía desde arriba y eso es la baldosa. Sin three.js (sin internet) queda el 2D. */
 const B3={st:0,skip:false};
-function b3On(tr){const want=settings.real3d!==0;if(B3.want!==want){if(B3.want!=null)clearTiles();B3.want=want;} /* al cambiar la opción se rehacen las baldosas */
+function b3On(tr){const want=settings.real3d!==0,ob=b3Obl();if(B3.want!==want||B3.obl!==ob){if(B3.want!=null)clearTiles();B3.want=want;B3.obl=ob;} /* al cambiar la opción se rehacen las baldosas */
   if(!tr||!realOf(tr)||!want)return false;if(C3.st!==2){if(!C3.st)c3Load();return false;}if(!B3.st)b3Init();if(B3.st!==2)return false;if(B3.tr!==tr)b3Track(tr);return true;}
 function b3Init(){B3.st=1;try{const T=C3.T;B3.T=T;
   const rd=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true,premultipliedAlpha:false});rd.setClearColor(0x000000,0);rd.shadowMap.enabled=true;rd.shadowMap.type=T.PCFSoftShadowMap;rd.outputColorSpace=T.SRGBColorSpace;
@@ -3050,6 +3051,7 @@ function b3Init(){B3.st=1;try{const T=C3.T;B3.T=T;
   const cone=b3Merge(T,[new T.ConeGeometry(0.62,1.5,8).translate(0,-0.35,0),new T.ConeGeometry(0.48,1.2,8).translate(0,0.35,0),new T.ConeGeometry(0.3,0.9,8).translate(0,0.85,0)]);
   const umb=b3Merge(T,[0,1,2,3].map(k=>new T.IcosahedronGeometry(0.62,1).scale(1,0.42,1).translate(Math.cos(k*1.7)*0.42,0.04*k,Math.sin(k*1.7)*0.42)));
   const leaf=new T.MeshStandardMaterial({roughness:0.92,metalness:0});
+  const bark=new T.MeshStandardMaterial({color:0x4a3a2a,roughness:1});B3.trunk=new T.InstancedMesh(new T.CylinderGeometry(0.75,1,1,6).translate(0,0.5,0),bark,7000);B3.trunk.castShadow=true;B3.trunk.count=0;B3.trunk.frustumCulled=false;sc.add(B3.trunk); /* v86: troncos (con la vista oblicua las copas flotaban) */
   const mk=(geo,n)=>{const m=new T.InstancedMesh(geo,leaf,n);m.castShadow=true;m.receiveShadow=true;m.count=0;m.frustumCulled=false;sc.add(m);return m;};
   Object.assign(B3,{rd,sc,cam,hemi,sun,gtex:null,gmat,ground,trees:{dec:mk(crown,4000),con:mk(cone,1500),pine:mk(umb,1500)},bld:[],st:2});
   try{rd.setSize(64,64,false);for(const k in B3.trees)B3.trees[k].count=1;rd.render(sc,cam);for(const k in B3.trees)B3.trees[k].count=0;}catch(e){} /* v70: prepara los sombreadores al cargar (la primera baldosa tardaba ~300 ms) */
@@ -3067,30 +3069,57 @@ function b3Track(tr){const T=B3.T;for(const m of B3.bld){B3.sc.remove(m);m.trave
       const sh=new T.Shape();sh.moveTo(-Wd/2-3,0);sh.lineTo(Wd/2+3,0);sh.lineTo(0,rh);sh.closePath();const g=new T.ExtrudeGeometry(sh,{depth:L+6,bevelEnabled:false});g.translate(0,0,-(L+6)/2);
       const roof=new T.Mesh(g,rm);roof.position.y=H;if(along)roof.rotation.y=Math.PI/2;roof.castShadow=roof.receiveShadow=true;grp.add(roof);}
     grp.position.set(b.x,0,b.y);grp.rotation.y=-b.a;B3.sc.add(grp);B3.bld.push(grp);}
+  /* v86: tribuna de meta (grada inclinada con público, pared trasera, tejado sobre pilares) y bloque de los garajes */
+  B3.big=[];try{const G=gfxFor(tr),P=G.P,sd=tr.pitSide,grp=new T.Group(),box=(pts)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of pts){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}B3.big.push({x0,y0,x1,y1});};
+    const ribbon=(d0,d1,fa,fb,mat,uv)=>{const pos=[],uvs=[];for(let d=d0;d<d1;d+=2){const a0=fa(d),a1=fa(d+2),b0=fb(d),b1=fb(d+2);pos.push(...a0,...b0,...a1,...a1,...b0,...b1);
+        const u0=(d-d0)/8,u1=(d+2-d0)/8;uvs.push(u0,0,u0,uv,u1,0,u1,0,u0,uv,u1,uv);}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));g.computeVertexNormals();
+      const m=new T.Mesh(g,mat);m.castShadow=m.receiveShadow=true;grp.add(m);return m;};
+    const W3=(d,lat,h)=>{const q=P(d,lat);return [q[0],h,q[1]];};
+    const conc=new T.MeshStandardMaterial({color:0xb9b6ae,roughness:0.95,side:T.DoubleSide}),roofM=new T.MeshStandardMaterial({color:0xe2e5ea,roughness:0.55,metalness:0.2,side:T.DoubleSide});
+    if(tr.stands){const L0=RUNOFF+28,L1=RUNOFF+104,H0=4,H1=48,ls=-sd;
+      const cc=document.createElement('canvas');cc.width=128;cc.height=256;const g=cc.getContext('2d'),Rr=rng(777);g.fillStyle='#3a3f4a';g.fillRect(0,0,128,256);
+      const cols=['#e53935','#fdd835','#1e88e5','#ffffff','#43a047','#fb8c00','#8e24aa','#d7ccc8','#263238'];for(let i=0;i<1400;i++){g.fillStyle=cols[Math.floor(Rr()*cols.length)];g.fillRect(Rr()*128,Rr()*256,2.2,2.6);}
+      g.fillStyle='rgba(0,0,0,.45)';for(let y=0;y<256;y+=256/14)g.fillRect(0,y,128,3);
+      const tx=new T.CanvasTexture(cc);tx.colorSpace=T.SRGBColorSpace;tx.wrapS=tx.wrapT=T.RepeatWrapping;
+      const crowd=new T.MeshStandardMaterial({map:tx,roughness:0.95,side:T.DoubleSide});
+      ribbon(-56,56,d=>W3(d,ls*L0,H0),d=>W3(d,ls*L1,H1),crowd,1);
+      ribbon(-56,56,d=>W3(d,ls*L1,H1),d=>W3(d,ls*L1,0),conc,0.2);
+      ribbon(-56,56,d=>W3(d,ls*L0,H0),d=>W3(d,ls*L0,0),conc,0.1);
+      ribbon(-58,58,d=>W3(d,ls*(RUNOFF+80),64),d=>W3(d,ls*(RUNOFF+118),70),roofM,1);
+      ribbon(-58,58,d=>W3(d,ls*(RUNOFF+80),64),d=>W3(d,ls*(RUNOFF+80),59),roofM,0.1);
+      for(let d=-54;d<=54;d+=18){const q=P(d,ls*(RUNOFF+84)),p=new T.Mesh(new T.BoxGeometry(2.2,64,2.2),conc);p.position.set(q[0],32,q[1]);p.castShadow=true;grp.add(p);}
+      for(const d of [-56,56]){const pos=[...W3(d,ls*L0,0),...W3(d,ls*L0,H0),...W3(d,ls*L1,H1),...W3(d,ls*L0,0),...W3(d,ls*L1,H1),...W3(d,ls*L1,0)],gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(pos,3));gg.computeVertexNormals();const m=new T.Mesh(gg,conc);m.castShadow=true;grp.add(m);}
+      const pts=[];for(let d=-58;d<=58;d+=4)pts.push(P(d,ls*(RUNOFF+20)),P(d,ls*(RUNOFF+125)));box(pts);}
+    {const gr=new T.MeshStandardMaterial({color:0x4a505b,roughness:0.7,metalness:0.2,side:T.DoubleSide}),La=RUNOFF+44,Lb=RUNOFF+80,Hg=34,d0=-(PITL+4),d1=PITL+4;
+      ribbon(d0,d1,d=>W3(d,sd*La,Hg),d=>W3(d,sd*Lb,Hg),gr,1);ribbon(d0,d1,d=>W3(d,sd*Lb,Hg),d=>W3(d,sd*Lb,0),gr,0.3);ribbon(d0,d1,d=>W3(d,sd*La,Hg),d=>W3(d,sd*La,0),gr,0.3);
+      const pts=[];for(let d=d0;d<=d1;d+=4)pts.push(P(d,sd*(RUNOFF+30)),P(d,sd*(RUNOFF+90)));box(pts);}
+    B3.sc.add(grp);B3.bld.push(grp);}catch(e){console.warn('tribuna 3D',e);}
   B3.trCache=null;}
 /* sol según la hora: la sombra cae hacia sunVec(); altura del sol más baja al atardecer */
 function b3Sun(cx,cz){const SV=sunVec(),t=settings.tod||'day',el=(t==='sunset'?15:t==='dusk'?22:t==='night'?55:42)*Math.PI/180,L=Math.hypot(SV.x,SV.y)||1,ux=SV.x/L,uy=SV.y/L,D=3000;
   B3.sun.position.set(cx-ux*Math.cos(el)*D,Math.sin(el)*D,cz-uy*Math.cos(el)*D);B3.sun.target.position.set(cx,0,cz);B3.sun.target.updateMatrixWorld();
   B3.sun.intensity=t==='night'?0.3:t==='sunset'?1.25:1.05;B3.sun.color.set(t==='sunset'?0xffd2a0:0xfff2dc);B3.hemi.intensity=t==='night'?0.45:0.85;}
-const B3M=300; /* margen: árboles y edificios de fuera de la baldosa que dan sombra dentro */
+const B3M=300,B3OBL=0.55; /* margen: árboles y edificios de fuera de la baldosa que dan sombra dentro */
 function b3Bake(G,tr,tx,ty,c){const T=B3.T,x0=tx*TILE,y0=ty*TILE,cx=x0+TILE/2,cz=y0+TILE/2,W=c.width;
   /* la textura de WebGL2 tiene tamaño fijo: se rehace si cambia el tamaño de la baldosa */
 B3.ground.position.set(cx,0,cz);B3.ground.scale.set(TILE,TILE,1);
   /* árboles de la zona: bosque + árboles sueltos (con su especie) */
-  const th=themeOf(tr),M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),C=new T.Color(),UP=new T.Vector3(0,1,0),n={dec:0,con:0,pine:0};
+  const th=themeOf(tr),M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),C=new T.Color(),UP=new T.Vector3(0,1,0),n={dec:0,con:0,pine:0};let nt=0;
   const put=(kind,x,y,r,s,h)=>{const m=B3.trees[kind];if(n[kind]>=m.instanceMatrix.count)return;const hh=(h||1)*(kind==='con'?r*2.6:kind==='pine'?r*2.9:r*2.2+20);
     P.set(x,hh,y);Q.setFromAxisAngle(UP,s*40);const k=kind==='con'?r*0.95:kind==='pine'?r*1.35:r*1.18;S.set(k,kind==='con'?k*1.25:k,k);M.compose(P,Q,S);m.setMatrixAt(n[kind],M);
     if(kind==='dec')C.setHSL(0.2+((s*7.3)%1)*0.09,0.32+((s*3.1)%1)*0.2,0.17+((s*5.7)%1)*0.1);else if(kind==='con')C.setHSL(0.33+((s*3.7)%1)*0.05,0.3,0.13+((s*2.3)%1)*0.06);else C.setHSL(0.23,0.3,0.2+((s*4.1)%1)*0.06);
-    m.setColorAt(n[kind],C);n[kind]++;};
+    m.setColorAt(n[kind],C);n[kind]++;if(B3.trunk&&nt<B3.trunk.instanceMatrix.count){const tw=Math.max(1.6,r*(kind==='pine'?0.1:0.13)),th0=hh-(kind==='con'?r*1.6:kind==='pine'?r*0.3:r*0.6);if(th0>2){P.set(x,0,y);Q.identity();S.set(tw,th0,tw);M.compose(P,Q,S);B3.trunk.setMatrixAt(nt++,M);}}};
   const F=forestFor(tr),bx0=x0-B3M,by0=y0-B3M,bx1=x0+TILE+B3M,by1=y0+TILE+B3M;
   for(let yy=Math.floor(by0/TILE);yy<=Math.floor(by1/TILE);yy++)for(let xx=Math.floor(bx0/TILE);xx<=Math.floor(bx1/TILE);xx++){const a=F.bk.get(xx+','+yy);if(a)for(const t of a)if(t.x>bx0&&t.x<bx1&&t.y>by0&&t.y<by1){const sd=((t.x*0.0137+t.y*0.0071)%1+1)%1,kd=th&&th.trees?treeKind(Object.assign({},th,{dens:1}),{s:sd,x:t.x})||'dec':'dec';put(kd==='palm'?'pine':kd,t.x,t.y,t.r,(t.v+1)*0.137+t.x*0.0001,1);}}
   for(const t of tr.trees){if(t.x<bx0||t.x>bx1||t.y<by0||t.y>by1)continue;const kd=treeKind(th,t);if(!kd)continue;put(kd==='palm'?'pine':kd,t.x,t.y,t.r*1.1,t.s,1.15);
     if(th&&th.dens>1&&((t.s*31.7)%1)<th.dens-1)put(kd==='palm'?'pine':kd,t.x+28*Math.cos(t.s*40),t.y+28*Math.sin(t.s*40),t.r*0.95,(t.s*3.3)%1,1.1);}
   /* sin árboles ni edificios cerca: la baldosa se queda como está (no hace falta el 3D) */
-  if(!n.dec&&!n.con&&!n.pine&&!B3.bld.some(b=>b.position.x>bx0&&b.position.x<bx1&&b.position.z>by0&&b.position.z<by1))return;
-  for(const k in B3.trees){const m=B3.trees[k];m.count=n[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+  if(!n.dec&&!n.con&&!n.pine&&!B3.bld.some(b=>b.position.x>bx0&&b.position.x<bx1&&b.position.z>by0&&b.position.z<by1)&&!(B3.big&&B3.big.some(b=>b.x1>bx0&&b.x0<bx1&&b.y1>by0&&b.y0<by1)))return;
+  for(const k in B3.trees){const m=B3.trees[k];m.count=n[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}B3.trunk.count=nt;B3.trunk.instanceMatrix.needsUpdate=true;
   b3Sun(cx,cz);const SC=B3.sun.shadow.camera,E=(TILE/2+B3M)*1.15;SC.left=SC.bottom=-E;SC.right=SC.top=E;SC.near=10;SC.far=6500;SC.updateProjectionMatrix();
   const cam=B3.cam;cam.left=-TILE/2;cam.right=TILE/2;cam.top=TILE/2;cam.bottom=-TILE/2;cam.position.set(cx,3000,cz);cam.lookAt(cx,0,cz);cam.updateProjectionMatrix();
+  if(B3.obl){const k=B3OBL,Sh=new T.Matrix4().set(1,0,0,0, 0,1,k,k*3000, 0,0,1,0, 0,0,0,1);cam.projectionMatrix.multiply(Sh);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();} /* v86: vista oblicua (con la cámara fija e inclinada): se ve la fachada sur y la altura */
   if(B3.rd.domElement.width!==W)B3.rd.setSize(W,W,false);B3.rd.render(B3.sc,cam);
   const g=c.getContext('2d');g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(B3.rd.domElement,0,0);g.restore();}
 function tileGet(G,tr,tx,ty,force){
@@ -3110,7 +3139,7 @@ function tileGet(G,tr,tx,ty,force){
 function drawTrack(G,tr,Rv){
   if(tileOwner!==R){TILES.forEach(v=>tileFree.push(v.c));TILES.clear();tileOwner=R;
     TS=1.5;TMAX=256;tileFree=[];}
-  {const mob=document.body.classList.contains('touch'),want=clamp(Math.round(cam.z*(1+(FX.on?FX.g:0))*DPR*1.1*4)/4,1.5,mob?2.5:3); /* sube la resolución si la pantalla la pide (no baja con el zoom por velocidad) */
+  {const mob=document.body.classList.contains('touch'),want=clamp(Math.round(cam.z*(1+(FX.on?0.3*FX.g:0))*DPR*1.1*4)/4,1.5,mob?2.5:3); /* sube la resolución si la pantalla la pide (no baja con el zoom por velocidad) */
    if(want>TS+0.2){TS=want;TMAX=clamp(Math.floor(256*(1.5/TS)*(1.5/TS)),72,256);TILES.clear();tileFree=[];}}
   const rot=camMode==='rot',hw=(rot?Math.hypot(VW,VH)/2:VW/2)/cam.z+8,hh=(rot?Math.hypot(VW,VH)/2:VH/2)/cam.z+8;
   const tx0=Math.floor((cam.x-hw)/TILE),tx1=Math.floor((cam.x+hw)/TILE),ty0=Math.floor((cam.y-hh)/TILE),ty1=Math.floor((cam.y+hh)/TILE);
@@ -3230,7 +3259,8 @@ const TILTG=0.42;
    (homografía: arriba se ve más lejos y más estrecho) con neblina al fondo. El HUD se dibuja después, sin deformar. */
 const FX={st:0,g:0,on:false};
 function fxWant(){return settings.cine!==0&&FX.st!==-1&&!attract&&!!R;}
-function fxTiltWant(){return fxWant()&&settings.tilt!==0;}
+function fxTiltWant(){return fxWant()&&settings.tilt!==0&&camMode!=='rot';} /* v86: solo con la cámara fija (los volúmenes se hornean vistos desde el sur) */
+function b3Obl(){return settings.cine!==0&&settings.tilt!==0&&camMode!=='rot'&&FX.st!==-1;}
 /* pantalla (px CSS) ← lienzo de origen (px CSS) con la inclinación actual */
 function fxMap(x,y){const g=FX.on?FX.g:0;if(g<=0)return [x,y];const yp=y/VH,v=yp/((1+g)-g*yp);return [VW/2+(x-VW/2)*(1+g*v),v*VH];}
 function fxInit(){if(FX.st)return FX.st>0;FX.st=-1;
@@ -3294,7 +3324,9 @@ function fxApply(fcx,fcy,dt){if(!FX.on)return;const F=FX,gl=F.gl;const t0=perfor
   gl.uniform1f(U.day,1-dark*0.85);gl.uniform1f(U.haze,0.3+0.25*cl);gl.uniform1f(U.bl,dark>0.4?0.75:0.5);
   gl.uniform2f(U.fc,fcx/VW,fcy/VH);gl.uniform2f(U.res,F.w,F.h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.drawImage(F.cv,0,0);ctx.restore();
-  PERF.f.fx=(PERF.f.fx||0)+performance.now()-t0;}
+  const ms=performance.now()-t0;PERF.f.fx=(PERF.f.fx||0)+ms;
+  /* v86: si en este equipo la pasada cuesta mucho (la copia del lienzo a la tarjeta gráfica puede ser lenta), se apaga sola en esta sesión */
+  F.avg=F.avg==null?ms:F.avg+(ms-F.avg)*0.03;F.n=(F.n||0)+1;if(F.n>120&&F.avg>7){FX.st=-1;FX.on=false;FX.g=0;clearTiles();flash('Imagen cinematográfica desactivada','Tu equipo va justo con ella: se puede volver a probar en Ajustes → Imagen',3);}}
 function render(dt){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   if(!R){ctx.fillStyle='#1d3b1b';ctx.fillRect(0,0,VW,VH);return;}
@@ -3302,7 +3334,7 @@ function render(dt){
   const VHf=COMPACT&&ui.hudTop?ui.hudTop:VH; // en móvil se centra en el hueco libre por encima de las esferas
   let cx=VW/2+(Math.random()-0.5)*cam.shake,cy=COMPACT&&ui.hudTop?(PORTRAIT?VHf*0.55:(58*UI_U+VHf)/2+(rot?12:0)):(rot?VHf*0.6:VHf/2)+(Math.random()-0.5)*cam.shake;
   /* v85: imagen cinematográfica y cámara inclinada: se dibuja el mundo más lejos y con el coche más abajo; la pasada WebGL lo deforma en perspectiva */
-  FX.on=fxWant()&&fxInit();{const tw=FX.on&&settings.tilt!==0?(PORTRAIT?0.3:TILTG):0,k=Math.min(1,2.5*(dt>0&&dt<0.2?dt:0.016));FX.g+=(tw-FX.g)*k;if(Math.abs(FX.g-tw)<0.003)FX.g=tw;if(!FX.on)FX.g=0;}
+  FX.on=fxWant()&&fxInit();{const tw=FX.on&&settings.tilt!==0&&!rot?(PORTRAIT?0.3:TILTG):0,k=Math.min(1,2.5*(dt>0&&dt<0.2?dt:0.016));FX.g+=(tw-FX.g)*k;if(Math.abs(FX.g-tw)<0.003)FX.g=tw;if(!FX.on)FX.g=0;}
   const CAM0={x:cam.x,y:cam.y,z:cam.z};
   if(FX.on&&FX.g>0){const g=FX.g,vt=Math.min(cy/VH+(rot?-0.05:0)*g/TILTG,COMPACT&&ui.hudTop?(ui.hudTop-24)/VH:0.84),ys=VH*vt*(1+g)/(1+g*vt);
     z=cam.z/(1+g*vt);const off=(ys-VH/2)/z;cam.x-=off*(rot?Math.sin(cam.rot):0);cam.y-=off*(rot?Math.cos(cam.rot):1);cam.z=z;cy=VH/2+(cy-Math.round(cy));Rv=Math.hypot(VW,VH)/z;}
@@ -4236,10 +4268,10 @@ let last=performance.now(),acc=0;
 /* v45: el bucle sigue aunque un dibujo falle (un error en un aviso congelaba el juego entero) */
 function frame(now){try{frameInner(now);}catch(e){ui.errN=(ui.errN||0)+1;if(ui.errN<4)console.error('Mini GP: error en el fotograma',e);}requestAnimationFrame(frame);}
 function perfFrame(now){const raw=(now-last)/1000;PERF.lastDt=raw;PERF.fps+=(1/Math.max(0.004,raw)-PERF.fps)*0.05;
-  const F=PERF.prev;if(F&&raw>0.045&&R&&!paused){PERF.spikes++;const why=[];if(F.tiles)why.push('suelo '+F.tiles+' ('+Math.round(F.tileMs)+' ms)');if(F.spr)why.push('coches '+F.spr+(F.sprMs?' ('+Math.round(F.sprMs)+' ms)':''));if(F.sim>8)why.push('física '+Math.round(F.sim)+' ms');if(F.ren>12&&!F.tiles)why.push('dibujo '+Math.round(F.ren)+' ms');
+  const F=PERF.prev;if(F&&raw>0.045&&R&&!paused){PERF.spikes++;const why=[];if(F.tiles)why.push('suelo '+F.tiles+' ('+Math.round(F.tileMs)+' ms)');if(F.spr)why.push('coches '+F.spr+(F.sprMs?' ('+Math.round(F.sprMs)+' ms)':''));if(F.sim>8)why.push('física '+Math.round(F.sim)+' ms');if(F.fx>8)why.push('efectos '+Math.round(F.fx)+' ms');if(F.ren>12&&!F.tiles)why.push('dibujo '+Math.round(F.ren)+' ms');
     PERF.hist.push({ms:Math.round(raw*1000),why:why.join(', ')||'otra cosa (¿memoria?)'});if(PERF.hist.length>5)PERF.hist.shift();if(settings.perf)console.log('Mini GP tirón',Math.round(raw*1000),'ms:',why.join(', ')||'?');}
   PERF.prev=PERF.f;PERF.f={tiles:0,tileMs:0,spr:0,sprMs:0,sim:0,ren:0};}
-function drawPerf(){if(!settings.perf)return;const L=['fps '+Math.round(PERF.fps)+' · tirones '+PERF.spikes].concat(PERF.hist.slice().reverse().map(h=>h.ms+' ms: '+h.why));
+function drawPerf(){if(!settings.perf)return;const L=['fps '+Math.round(PERF.fps)+' · tirones '+PERF.spikes+(FX.on?' · efectos '+(FX.avg||0).toFixed(1)+' ms':'')].concat(PERF.hist.slice().reverse().map(h=>h.ms+' ms: '+h.why));
   ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.font='12px ui-monospace,Menlo,monospace';const w=Math.max(...L.map(t=>ctx.measureText(t).width))+14,x=10,y=COMPACT?VH*0.3:70;
   ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x,y,w,L.length*15+8);ctx.fillStyle='#e8f0e0';ctx.textBaseline='top';L.forEach((t,i)=>ctx.fillText(t,x+7,y+5+i*15));ctx.restore();}
 function frameInner(now){
