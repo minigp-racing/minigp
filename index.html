@@ -559,7 +559,7 @@ body.gridshow #hud,body.gridshow .tb{visibility:hidden}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v90</div>
+  <div id="verTag">v91</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
@@ -6818,17 +6818,30 @@ function drawPerf(){if(!settings.perf)return;const L=['fps '+Math.round(PERF.fps
    La cuenta atrás no empieza hasta que acaba. Toca la pantalla o pulsa una tecla para saltarla. */
 function gridShowStart(){if(!R||R.mode!=='race'||R.phase!=='countdown'||R.t>0.5||attract||settings.gridShow===0)return;
   const order=R.cars.filter(c=>!c.dnf).sort((a,b)=>b.prog-a.prog);if(order.length<2)return;
-  ui.gridShow={t:0,dur:clamp(2+0.85*order.length,9,20),order};} /* v90: más lenta (antes 4-6,5 s): ~0,85 s por coche */
+  /* v91: en campeonato y modo carrera, tarjeta inicial (ronda, líder, tu situación) y datos de campeonato de cada piloto */
+  let ch=null;try{if(EV&&EV.champ&&CH&&CH.drivers){const {drv}=champTables(),H=CH.history||[],last=H.length?champRes(H[H.length-1]):null,info={};
+    drv.forEach((d,i)=>{const id=Object.keys(CH.drivers).find(k=>CH.drivers[k]===d);info[id]={pos:i+1,pts:d.points,wins:d.wins||0,last:last?(()=>{const j=last.findIndex(r=>r.id===id);return j<0?null:last[j].dnf?'abandono':(j+1)+'.º';})():null};});
+    const me=drv.findIndex(d=>d.isPlayer);ch={info,round:H.length+1,of:(CH.tracks||[]).length,lead:drv[0],me:me>=0?{pos:me+1,pts:drv[me].points,gap:drv[0].points-drv[me].points}:null,second:drv[1]};}}catch(e){ch=null;}
+  const intro=ch?3:0;ui.gridShow={t:0,dur:clamp(2+0.85*order.length,9,20)+intro,intro,ch,order};} /* v90: más lenta (antes 4-6,5 s): ~0,85 s por coche */
 function gridShowStep(dt){const G=ui.gridShow,n=G.order.length;G.t+=dt;document.body.classList.add('gridshow');if(G.t>=G.dur){ui.gridShow=null;document.body.classList.remove('gridshow');const p=R.player;cam.x=p.x;cam.y=p.y;cam.rot=-p.a-Math.PI/2;return;}
-  const u=clamp((G.t-0.6)/(G.dur-1.4),0,1),q=u*(n-1),q0=Math.floor(q),qk=q-q0,sm=qk<0.45?0:qk>0.85?1:((qk-0.45)/0.4)*((qk-0.45)/0.4)*(3-2*(qk-0.45)/0.4),f=(n-1)-(q0+sm),i=Math.floor(f),k=f-i,a=G.order[Math.min(n-1,i)],b=G.order[Math.min(n-1,i+1)];
+  const u=clamp((G.t-(G.intro||0)-0.6)/(G.dur-(G.intro||0)-1.4),0,1),q=u*(n-1),q0=Math.floor(q),qk=q-q0,sm=qk<0.45?0:qk>0.85?1:((qk-0.45)/0.4)*((qk-0.45)/0.4)*(3-2*(qk-0.45)/0.4),f=(n-1)-(q0+sm),i=Math.floor(f),k=f-i,a=G.order[Math.min(n-1,i)],b=G.order[Math.min(n-1,i+1)];
   const tx=a.x+(b.x-a.x)*k,ty=a.y+(b.y-a.y)*k;cam.x+=(tx-cam.x)*Math.min(1,8*dt);cam.y+=(ty-cam.y)*Math.min(1,8*dt);
   cam.rot+=angNorm(-a.a-Math.PI/2-cam.rot)*Math.min(1,4*dt);const base=clamp(Math.min(VW,VH)/640*1.45,0.7,2.2)*(COMPACT?1.5:1.25);cam.z+=(base-cam.z)*Math.min(1,3*dt);G.cur=Math.round(f);}
-function drawGridShow(){const G=ui.gridShow;if(!G)return;const c=G.order[Math.max(0,Math.min(G.order.length-1,G.cur||0))],pos=G.order.indexOf(c)+1,a=Math.min(1,G.t*3,(G.dur-G.t)*3);
-  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=a;const s=COMPACT?Math.min(1,VW/520):1,W0=Math.min(VW-24,430*s),x=12,y=(COMPACT&&ui.hudTop?ui.hudTop-80*s:VH-150*s);
+function drawGridShow(){const G=ui.gridShow;if(!G)return;
+  if(G.ch&&G.t<G.intro+0.3){const C=G.ch,a=Math.min(1,G.t*3,(G.intro+0.3-G.t)*3),s=Math.min(1,VW/560);ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=a;
+    const w=Math.min(VW-24,520*s),h=170*s,x=(VW-w)/2,y=VH*0.32-h/2;ctx.fillStyle='rgba(10,11,14,.9)';ctx.fillRect(x,y,w,h);ctx.fillStyle='#e10600';ctx.fillRect(x,y,w,5*s);
+    ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='rgba(255,255,255,.65)';ctx.font='700 '+Math.round(12*s)+'px system-ui,sans-serif';ctx.fillText('CAMPEONATO · RONDA '+C.round+(C.of?' DE '+C.of:''),x+18*s,y+26*s);
+    ctx.fillStyle='#fff';ctx.font='900 '+Math.round(24*s)+'px system-ui,sans-serif';ctx.fillText((TRACKS[R.tr.ti].name||'').toUpperCase(),x+18*s,y+54*s);
+    ctx.font='700 '+Math.round(15*s)+'px system-ui,sans-serif';const L=C.lead;ctx.fillText('Líder: '+(L.isPlayer?'TÚ':L.name)+' · '+L.points+' pts'+(C.second?'  (+'+(L.points-C.second.points)+' sobre '+(C.second.isPlayer?'ti':C.second.name)+')':''),x+18*s,y+92*s);
+    if(C.me){ctx.fillStyle=C.me.pos===1?'#ffd23f':'#9fd3ff';ctx.fillText(C.me.pos===1?'Vas líder con '+C.me.pts+' pts':'Tú: P'+C.me.pos+' · '+C.me.pts+' pts · a '+C.me.gap+' del líder',x+18*s,y+120*s);}
+    ctx.fillStyle='rgba(255,255,255,.5)';ctx.font='600 '+Math.round(12*s)+'px system-ui,sans-serif';ctx.fillText('Quedan '+Math.max(0,(C.of||0)-C.round+1)+' carreras · '+Math.max(0,(C.of||0)-C.round+1)*26+' pts en juego',x+18*s,y+148*s);
+    ctx.restore();if(G.t<G.intro)return;}const c=G.order[Math.max(0,Math.min(G.order.length-1,G.cur||0))],pos=G.order.indexOf(c)+1,a=Math.min(1,G.t*3,(G.dur-G.t)*3);
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=a;const s=COMPACT?Math.min(1,VW/520):1,W0=Math.min(VW-24,(G.ch?560:430)*s),x=12,y=(COMPACT&&ui.hudTop?ui.hudTop-80*s:VH-150*s);
   ctx.fillStyle='rgba(10,11,14,.86)';ctx.fillRect(x,y,W0,58*s);ctx.fillStyle=c.color;ctx.fillRect(x,y,6*s,58*s);
   ctx.fillStyle='#e10600';ctx.fillRect(x+6*s,y,52*s,58*s);ctx.fillStyle='#fff';ctx.font='900 '+Math.round(26*s)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('P'+pos,x+32*s,y+29*s);
   ctx.textAlign='left';ctx.font='800 '+Math.round(20*s)+'px system-ui,sans-serif';ctx.fillText((c.isPlayer?'TÚ · ':'')+c.name.toUpperCase(),x+70*s,y+22*s);
-  ctx.font='600 '+Math.round(13*s)+'px system-ui,sans-serif';ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillText(c.teamName||'',x+70*s,y+42*s);
+  const ci=G.ch&&G.ch.info[c.id];ctx.font='600 '+Math.round(13*s)+'px system-ui,sans-serif';ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillText((c.teamName||'')+(ci?' · Campeonato P'+ci.pos+' · '+ci.pts+' pts'+(ci.wins?' · '+ci.wins+(ci.wins>1?' victorias':' victoria'):'')+(ci.last?' · última: '+ci.last:''):''),x+70*s,y+42*s);
+  if(c.rival>0.25&&!c.isPlayer){ctx.fillStyle='#e10600';const tw=ctx.measureText('RIVAL').width+12*s;ctx.fillRect(x+W0-tw-8*s,y+8*s,tw,18*s);ctx.fillStyle='#fff';ctx.font='800 '+Math.round(11*s)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('RIVAL',x+W0-8*s-tw/2,y+17*s);ctx.textAlign='left';}
   ctx.fillStyle='rgba(10,11,14,.8)';ctx.fillRect(x,y-26*s,W0*0.7,22*s);ctx.fillStyle='#fff';ctx.font='800 '+Math.round(12*s)+'px system-ui,sans-serif';ctx.fillText('PARRILLA DE SALIDA · '+(TRACKS[R.tr.ti].name||'').toUpperCase(),x+8*s,y-15*s);
   ctx.globalAlpha=a*0.7;ctx.font='600 12px system-ui,sans-serif';ctx.textAlign='right';ctx.fillText(document.body.classList.contains('touch')?'Toca para saltar':'Espacio para saltar',VW-14,(COMPACT?70:VH-24));ctx.restore();}
 function gridShowSkip(e){if(e&&e.type==='keydown'&&e.code!=='Space'&&e.code!=='Enter'&&e.code!=='Escape')return;if(ui.gridShow&&!paused){if(e&&e.type==='keydown')e.preventDefault();ui.gridShow=null;document.body.classList.remove('gridshow');const p=R.player;cam.x=p.x;cam.y=p.y;cam.rot=-p.a-Math.PI/2;if(e&&e.type==='keydown')e.stopImmediatePropagation();}}
