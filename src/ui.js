@@ -1475,7 +1475,10 @@ function drawResumeCd(){const n=Math.ceil(ui.resumeT),f=ui.resumeT-Math.floor(ui
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+Math.round(sz)+'px system-ui,sans-serif';ctx.globalAlpha=0.35+0.65*Math.min(1,f*2.5);
   ctx.lineWidth=Math.max(3,sz*0.06);ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(n,VW/2,VH*0.42);ctx.fillStyle=n===1?'#ffd54f':'#fff';ctx.fillText(n,VW/2,VH*0.42);
   ctx.globalAlpha=1;ctx.font='700 '+Math.round(Math.max(13,sz*0.13))+'px system-ui,sans-serif';ctx.fillStyle='#fff';ctx.fillText('Coge los mandos',VW/2,VH*0.42+sz*0.62);ctx.restore();}
+/* v92: con la estrategia de carrera o el campeonato abiertos, la sesión anterior sigue cargada debajo: ni la pausa (Esc, P, botón) ni el guardado deben tocarla (antes Esc la reanudaba detrás del menú) */
+function overlayBusy(){return !$('prerace').classList.contains('hidden')||!$('chView').classList.contains('hidden');}
 function setPaused(v){
+  if(overlayBusy())return;
   if(v&&!paused)snapSave();
   if(attract||!R||ui.resultsShown)return;if(ui.statPause||ui.info){infoClose();if(!v)return;}if(!v&&paused)resumeCd();else if(v)ui.resumeT=0;paused=v;showOnly(v?'pause':null);if(v){$('pauseKeys').classList.toggle('hidden',document.body.classList.contains('touch'));$('pauseMain').classList.remove('hidden');$('pauseOpts').classList.add('hidden');$('steerAdjPause').innerHTML=steerAdjHtml()+(R.steerMode==='sim'?'':'<div class="hint">Estás en modo Arcade: estas sensibilidades se usan en Simulación.</div>');$('stratPause').innerHTML=strategyHtml();try{pauseInfoFill();}catch(e){}}
   {const p=R.player,ok=R.mode==='race'&&R.phase==='race'&&p&&!p.dnf&&!p.finished&&!attract;$('retire1').classList.toggle('hidden',!ok);$('retire1').textContent='Retirarse';ui.retArm=false;} /* v77 */
@@ -1681,7 +1684,7 @@ function snapDec(x,tr){const objs=[];const dec=v=>{if(v===null||typeof v!=='obje
 function snapLabel(sn){const t=TRACKS[sn.ti]?TRACKS[sn.ti].short||TRACKS[sn.ti].name:'';return t+' · '+sn.what;}
 function snapWhat(){if(!R||!EV)return '';if(R.mode==='quali')return R.practice?'libres':(EV.qfmt?'Q'+((EV.qs||0)+1):'clasificación');
   return R.timed?'resistencia':'carrera, vuelta '+Math.max(1,Math.min(R.player.lap,R.laps))+'/'+R.laps;}
-function snapSave(kind){try{if(!EV)return;if(kind==null){if(!R||attract||ui.replay||ui.resultsShown||R.phase==='countdown'&&R.mode==='race'&&R.t<1)return;kind='live';}
+function snapSave(kind){try{if(!EV)return;if(kind==null){if(!R||attract||overlayBusy()||ui.replay||ui.resultsShown||R.phase==='countdown'&&R.mode==='race'&&R.t<1)return;kind='live';}
     const sn={v:1,kind,ti:EV.track,when:Date.now(),tod:SESS_TOD,what:kind==='qnext'?'Q'+((EV.qs||0)+2):kind==='race'?'antes de la carrera':snapWhat()};
     const data=snapEnc({EV,R:kind==='live'?R:null},kind==='live'?R.tr:null);let str=JSON.stringify({sn,data});
     try{localStorage.setItem(SNAPK,str);}catch(e){if(kind==='live'&&R.skids){const sk=R.skids;R.skids=null;try{str=JSON.stringify({sn,data:snapEnc({EV,R},R.tr)});localStorage.setItem(SNAPK,str);}catch(e2){}R.skids=sk;}}

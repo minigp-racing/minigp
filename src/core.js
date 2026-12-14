@@ -391,6 +391,10 @@ function craneStep(R,dt){if(R.phase==='formation'||R.red)return;const tr=R.tr;
       const i=c.idx,sg=Math.sign(c.lat)||1,hl=sg*(Math.max(Math.abs(c.lat),W)+170),hx=tr.xs[i]+tr.nx[i]*hl,hy=tr.ys[i]+tr.ny[i]*hl;
       let dx=c.x-hx,dy=c.y-hy;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;
       k=c.crane={t0:R.t,hx,hy,sx:c.x-dx*CRANE_BOOM,sy:c.y-dy*CRANE_BOOM,dx,dy,a:Math.atan2(dy,dx),cx:c.x,cy:c.y};}
+    /* v92: la grúa llega y espera junto al coche a que pases (como mucho 75 s) para que se vea cómo lo levanta; antes acababa unos 17 s después del golpe, cuando ya ibas lejos */
+    if(!k.go&&R.t-k.t0>=CRANE_IN){k.wait=(k.wait||0)+dt;const pl=R.player;let go=k.wait>75||R.mode!=='race'||!pl||pl.dnf||pl.finished||pl.pit||pl.bot&&!pl.crew;
+      if(!go){const N=tr.N,dd=(c.idx-pl.idx+N)%N,v=Math.max(150,Math.hypot(pl.vx,pl.vy));go=dd*tr.sp/v<3.2;}
+      if(go)k.go=true;else k.t0=R.t-CRANE_IN;}
     const p=craneAt(k,R.t);c.lift=p.lift;
     if(p.lift>0){c.cleared=true;c.vx=c.vy=0;c.av=0;}
     if(p.carry){c.x=p.x+k.dx*CRANE_BOOM;c.y=p.y+k.dy*CRANE_BOOM;}
@@ -1282,22 +1286,25 @@ function rollMistake(R,c){
   if(!R.inc||R.mode!=='race'||c.mistake||c.lap<2||(R.sc&&R.sc.phase!=='gone'))return; // en la primera vuelta no hay errores aleatorios: bastante lío hay ya
   const T=c.traits||{agr:0.5,reg:0.5},C=COMPOUNDS[c.compound];
   let p=0.035*[0,0.5,1,2][R.inc]*(1.9-c.skill)*(0.7+0.9*(1-T.reg))*(0.8+0.5*T.agr)*(1+2.2*(R.meanWet||0))*(c.wear>0.6?1.6:1)*(c.tt<C.win[0]-8?1.5:1)*(1+1.6*press)*({metronomo:0.4,irregular:1.5,cuidadoso:0.7,agresivo:1.1}[T.style]||1);
+  /* v92: en seco, con gomas en su punto y sin nadie encima, los errores sin motivo se veían raros: menos */
+  const calm=(R.meanWet||0)<0.1&&c.wear<0.5&&c.tt>=C.win[0]-4&&press<0.2&&!(c.dWing>0.2||c.dSusp>0.3||c.dRear>0.3);if(calm)p*=0.6;
   if(Math.random()>p)return;
   const tr=R.tr,N=tr.N,start=c.idx+Math.floor(N*(0.1+0.8*Math.random()));
   // busca la próxima curva desde ese punto (donde hay que frenar)
   let j=start;for(let q=0;q<N;q++){const i=(start+q)%N;if(tr.corner[i]&&tr.vLimS[i]<tr.vLimS[(i-15+N)%N]*0.85){j=i;break;}}
   const fast=tr.vLimS[j%N]>330,r=Math.random();
-  c.mistake={idx:j%N,kind:fast&&r<0.12?'crash':r<0.55?'wide':'spin',done:false};
+  c.mistake={idx:j%N,kind:fast&&r<0.12&&!calm?'crash':r<0.55?'wide':'spin',done:false};
 }
 function applyMistake(R,c,vf,target){
   const m=c.mistake;if(!m)return target;const tr=R.tr,N=tr.N,d=(m.idx-c.idx+N)%N;
   if(d>60&&d<N-40)return target;           // aún lejos
-  if(m.kind==='wide'&&d<=60&&d>0)return target*1.28;   // frena tarde: se pasa
-  if(m.kind==='crash'&&d<=60&&d>0)return target*1.5;
-  if((m.kind==='spin'||m.kind==='crash')&&!m.done&&(d===0||d>N-12)){m.done=true;
-    const sg=Math.random()<0.5?1:-1;c.av+=sg*(m.kind==='crash'?3.4:1.6+Math.random()*0.9);c.noESC=R.t+(m.kind==='crash'?3:1.6);if(m.kind==='crash')c.mistakeCrash=R.t+4;
+  /* v92: pasarse de frenada se ve: bloquea (humo y marcas) al empezar a frenar tarde */
+  if((m.kind==='wide'||m.kind==='crash')&&d<=60&&d>0){if(!m.lk&&c.brake>0.3){m.lk=1;c.lockVis=R.t+0.8;}return target*(m.kind==='crash'?1.5:1.28);}
+  /* v92: el trompo es un sobreviraje a la salida (acelerando), hacia dentro de la curva como de verdad; antes era un giro de sentido al azar en el vértice y a veces el coche se iba recto sin más */
+  if(m.kind==='crash'&&!m.done&&(d===0||d>N-12)||m.kind==='spin'&&!m.done&&d>N-24&&d<=N-8){m.done=true;
+    const ks=tr.kRs?tr.kRs[c.idx]||tr.kRs[m.idx]:0,sg=Math.sign(c.av)||Math.sign(ks)||1;c.av+=sg*(m.kind==='crash'?3.4:1.5+Math.random()*0.8);c.noESC=R.t+(m.kind==='crash'?3:1.6);if(m.kind==='crash')c.mistakeCrash=R.t+4;
     if(R.fx)R.events.push({type:'incident',car:c,kind:m.kind});}
-  if(d>N-40&&d<N-10){if(m.kind==='wide'&&!m.done){m.done=true;if(R.fx)R.events.push({type:'incident',car:c,kind:'wide'});}c.mistake=null;}
+  if(d>N-40&&d<N-(m.kind==='spin'&&!m.done?24:10)){if(m.kind==='wide'&&!m.done){m.done=true;if(R.fx)R.events.push({type:'incident',car:c,kind:'wide'});}c.mistake=null;}
   return target;
 }
 
