@@ -508,6 +508,11 @@ body.tbedit .tb{display:flex!important;outline:2px dashed #ffd23f;outline-offset
 .pzBtns{display:flex!important;flex-wrap:wrap}.pzBtns button{flex:1 1 calc(33.3% - 8px)}.pzBtns button.hidden{display:none!important}
 @media (max-width:520px){.pzBtns button{flex-basis:calc(50% - 8px)}}
 .touch #pauseKeys{display:none!important}
+/* v89: presentación de la parrilla: sin HUD, como en la tele */
+body.gridshow #hud,body.gridshow .tb{visibility:hidden}
+/* v89: ceremonia del podio a pantalla completa */
+#podAnim{position:fixed;inset:0;z-index:60;cursor:pointer}#podAnim canvas{width:100%;height:100%;display:block}#podAnim.hidden{display:none}
+#podAnim .pdHint{position:absolute;right:16px;bottom:14px;color:rgba(255,255,255,.55);font:600 12px system-ui,sans-serif}
 /* v88: vista del campeonato dentro del fin de semana */
 #chView .card{max-width:980px}.chvGrid{display:grid;grid-template-columns:1.6fr 1fr;gap:24px}.chv td small{display:block;color:var(--mute);font-size:11px}
 .chv tr.hd td{opacity:.6;font-size:12px}.chDot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:1px}
@@ -554,7 +559,7 @@ body.tbedit .tb{display:flex!important;outline:2px dashed #ffd23f;outline-offset
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v88</div>
+  <div id="verTag">v89</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
