@@ -494,6 +494,25 @@ body.tbedit .tb{display:flex!important;outline:2px dashed #ffd23f;outline-offset
  #quickBody .ess{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
  #quickBody .qact{position:sticky;bottom:0;z-index:2;display:flex;gap:12px;align-items:stretch;padding:18px 0 20px;margin-top:10px;background:linear-gradient(rgba(9,10,13,0),var(--bg0) 32%)}
  #quickBody .qact .go{margin:0!important;flex:1.3;max-width:none}#quickBody .qact .row2{flex:1;margin:0;max-width:none}}
+/* v88: menú principal en PC sin barra de desplazamiento: los tamaños siguen al alto de la pantalla */
+@media (min-width:900px) and (pointer:fine){
+ .overlay.home .card{padding-top:clamp(14px,4vh,46px)!important;padding-bottom:clamp(10px,2.4vh,30px)!important;overflow:hidden}
+ .overlay.home .brand h1{font-size:clamp(34px,5.6vh,52px)!important}.overlay.home .flag{width:clamp(40px,6vh,56px)!important;height:clamp(27px,4vh,37px)!important}
+ .overlay.home .sub{margin:clamp(2px,0.8vh,10px) 0 clamp(8px,2.4vh,30px)!important;font-size:clamp(12px,1.6vh,15px)!important}
+ .overlay.home .mi{padding:clamp(7px,1.45vh,18px) 16px clamp(7px,1.45vh,18px) 15px!important}
+ .overlay.home .mi b{font-size:clamp(16px,2.45vh,23px)!important}.overlay.home .mi.pri b{font-size:clamp(18px,2.8vh,27px)!important}
+ .overlay.home .mi small{font-size:clamp(11px,1.5vh,14px)!important}
+ .overlay.home .credits{font-size:clamp(9.5px,1.25vh,11.5px)!important;padding-top:8px;line-height:1.4}
+ #bCont+#bPlay{border-left-color:transparent;background:transparent}#bCont+#bPlay b{font-size:clamp(16px,2.45vh,23px)!important}}
+/* v88: botones de la pausa que se reparten la fila (antes, con algunos ocultos, la última fila quedaba coja: un botón solo o un hueco) */
+.pzBtns{display:flex!important;flex-wrap:wrap}.pzBtns button{flex:1 1 calc(33.3% - 8px)}.pzBtns button.hidden{display:none!important}
+@media (max-width:520px){.pzBtns button{flex-basis:calc(50% - 8px)}}
+.touch #pauseKeys{display:none!important}
+/* v88: vista del campeonato dentro del fin de semana */
+#chView .card{max-width:980px}.chvGrid{display:grid;grid-template-columns:1.6fr 1fr;gap:24px}.chv td small{display:block;color:var(--mute);font-size:11px}
+.chv tr.hd td{opacity:.6;font-size:12px}.chDot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:1px}
+.chvAct{position:sticky;bottom:0;padding:14px 0 4px;background:linear-gradient(rgba(9,10,13,0),var(--bg0) 40%)}.chvAct .go{max-width:360px}
+@media (max-width:760px){.chvGrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -535,12 +554,13 @@ body.tbedit .tb{display:flex!important;outline:2px dashed #ffd23f;outline-offset
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v87</div>
+  <div id="verTag">v88</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
     <p class="sub">Hasta 22 coches · 33 circuitos</p>
     <nav class="mlist">
+      <button class="mi pri hidden" id="bCont"></button>
       <button class="mi pri" id="bPlay"><b>Jugar ya</b><small>Montmeló · 3 vueltas · 12 coches · seco</small></button>
       <button class="mi" id="bQuick"><b>Carrera rápida</b><small>Tú eliges circuito, vueltas y clima</small></button>
       <button class="mi" id="bChamp"><b>Campeonato</b><small>Una temporada de varias carreras</small></button>
@@ -576,7 +596,7 @@ body.tbedit .tb{display:flex!important;outline:2px dashed #ffd23f;outline-offset
     <div id="pauseStats"></div>
     <div id="stratPause"></div>
     <button class="go" id="resume">Continuar</button>
-    <div class="pzBtns"><button class="btn2" id="pOpts">⚙ Opciones</button><button class="btn2" id="replay1">▶ Repetición</button><button class="btn2" id="restart1">↺ Reiniciar</button><button class="btn2" id="tbEdit1">✥ Colocar botones</button><button class="btn2" id="qback1">↩ Volver al garaje</button><button class="btn2" id="endq">Terminar clasificación</button><button class="btn2" id="tomenu1">Menú</button><button class="btn2 pzRet" id="retire1">Retirarse</button></div>
+    <div class="pzBtns"><button class="btn2" id="pOpts">⚙ Opciones</button><button class="btn2" id="replay1">▶ Repetición</button><button class="btn2" id="restart1">↺ Reiniciar</button><button class="btn2" id="tbEdit1">✥ Colocar botones</button><button class="btn2" id="qback1">↩ Volver al garaje</button><button class="btn2" id="endq">Terminar clasificación</button><button class="btn2" id="pChamp">🏆 Campeonato</button><button class="btn2" id="tomenu1">Menú</button><button class="btn2 pzRet" id="retire1">Retirarse</button></div>
     <div id="pauseKeys" class="keys"><span><kbd>B</kbd> boxes</span><span><kbd>1</kbd>-<kbd>5</kbd> neumático</span><span><kbd>E</kbd> KERS</span><span><kbd>F</kbd> DRS</span><span><kbd>Q</kbd> motor</span><span><kbd>C</kbd> cámara</span><span><kbd>T</kbd> repetición</span><span><kbd>M</kbd> sonido</span><span><kbd>P</kbd> pausa</span></div>
     </div>
     <div id="pauseOpts" class="hidden">
@@ -588,6 +608,7 @@ body.tbedit .tb{display:flex!important;outline:2px dashed #ffd23f;outline-offset
 </div>
 
 <div id="infoPanel" class="hidden"></div>
+<div id="chView" class="overlay page hidden"></div>
 <div id="pitmenu" class="overlay hidden"><div class="card pitcard"><div id="pitBody"></div></div></div>
 <div id="welcome" class="overlay page hidden"><div class="card"><div id="welBody"></div></div></div>
 <div id="prerace" class="overlay page hidden"><div class="card"><div id="preBody"></div></div></div>
