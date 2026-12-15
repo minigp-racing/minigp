@@ -572,6 +572,8 @@ function makeSession(cfg){
      el rival sale más agresivo y defiende más contra ti (c.rival 0-1). */
   if(cfg.mode==='race'&&cfg.rivals)for(const c of cars){const sc=cfg.rivals[c.id];if(!sc||c.isPlayer)continue;const r=Math.min(1,sc/4);c.rival=r;
     const T=c.traits||{};c.traits=Object.assign({},T,{agr:Math.min(1,(T.agr==null?0.5:T.agr)+0.25*r),def:Math.min(1,(T.def==null?0.5:T.def)+0.2*r)});}
+  /* v93: confianza (0-1) de cada piloto en la carrera; parte de su forma en el campeonato (cfg.form, -1..1) */
+  for(const c of cars){const f=cfg.form&&cfg.form[c.id]||0;c.form=f;c.conf0=clamp(0.5+0.25*f,0.15,0.85);c.conf=c.conf0;}
   R.standings=cars.slice();
   return R;
 }
@@ -1285,7 +1287,7 @@ function rollMistake(R,c){
   const press=Math.min(1,(c.pressure||0)/25);c.pressure=0; // v44: segundos con alguien encima en la vuelta que acaba
   if(!R.inc||R.mode!=='race'||c.mistake||c.lap<2||(R.sc&&R.sc.phase!=='gone'))return; // en la primera vuelta no hay errores aleatorios: bastante lío hay ya
   const T=c.traits||{agr:0.5,reg:0.5},C=COMPOUNDS[c.compound];
-  let p=0.035*[0,0.5,1,2][R.inc]*(1.9-c.skill)*(0.7+0.9*(1-T.reg))*(0.8+0.5*T.agr)*(1+2.2*(R.meanWet||0))*(c.wear>0.6?1.6:1)*(c.tt<C.win[0]-8?1.5:1)*(1+1.6*press)*({metronomo:0.4,irregular:1.5,cuidadoso:0.7,agresivo:1.1}[T.style]||1);
+  let p=0.035*[0,0.5,1,2][R.inc]*(1.9-c.skill)*(0.7+0.9*(1-T.reg))*(0.8+0.5*T.agr)*(1+2.2*(R.meanWet||0))*(c.wear>0.6?1.6:1)*(c.tt<C.win[0]-8?1.5:1)*(1+1.6*press)*({metronomo:0.4,irregular:1.5,cuidadoso:0.7,agresivo:1.1}[T.style]||1)*(c.conf==null?1:1.6-1.2*c.conf); /* v93: nervioso falla más */
   /* v92: en seco, con gomas en su punto y sin nadie encima, los errores sin motivo se veían raros: menos */
   const calm=(R.meanWet||0)<0.1&&c.wear<0.5&&c.tt>=C.win[0]-4&&press<0.2&&!(c.dWing>0.2||c.dSusp>0.3||c.dRear>0.3);if(calm)p*=0.6;
   if(Math.random()>p)return;
@@ -1303,8 +1305,8 @@ function applyMistake(R,c,vf,target){
   /* v92: el trompo es un sobreviraje a la salida (acelerando), hacia dentro de la curva como de verdad; antes era un giro de sentido al azar en el vértice y a veces el coche se iba recto sin más */
   if(m.kind==='crash'&&!m.done&&(d===0||d>N-12)||m.kind==='spin'&&!m.done&&d>N-24&&d<=N-8){m.done=true;
     const ks=tr.kRs?tr.kRs[c.idx]||tr.kRs[m.idx]:0,sg=Math.sign(c.av)||Math.sign(ks)||1;c.av+=sg*(m.kind==='crash'?3.4:1.5+Math.random()*0.8);c.noESC=R.t+(m.kind==='crash'?3:1.6);if(m.kind==='crash')c.mistakeCrash=R.t+4;
-    if(R.fx)R.events.push({type:'incident',car:c,kind:m.kind});}
-  if(d>N-40&&d<N-(m.kind==='spin'&&!m.done?24:10)){if(m.kind==='wide'&&!m.done){m.done=true;if(R.fx)R.events.push({type:'incident',car:c,kind:'wide'});}c.mistake=null;}
+    confAdd(R,c,-0.14);if(R.fx)R.events.push({type:'incident',car:c,kind:m.kind});}
+  if(d>N-40&&d<N-(m.kind==='spin'&&!m.done?24:10)){if(m.kind==='wide'&&!m.done){m.done=true;confAdd(R,c,-0.1);if(R.fx)R.events.push({type:'incident',car:c,kind:'wide'});}c.mistake=null;}
   return target;
 }
 
@@ -1419,18 +1421,29 @@ function stewardsCheck(R,a,b,power,n){
   const dp=a.prog-b.prog;let culprit=null;
   if(Math.abs(dp)>=2){const back=dp<0?a:b,front=back===a?b:a;if(lon(back)>lon(front)+25)culprit=back;}
   if(!culprit){const la=lat(a)*Math.sign(b.lat-a.lat),lb=lat(b)*Math.sign(a.lat-b.lat);if(la>40&&la>lb*1.8)culprit=a;else if(lb>40&&lb>la*1.8)culprit=b;}
-  if(!culprit)return;const victim=culprit===a?b:a;
+  if(!culprit)return;const victim=culprit===a?b:a;confAdd(R,culprit,-0.05);
   R.inv.push({c:culprit,v:victim,t:R.t+3,power});
-  if(R.fx&&(culprit.isPlayer||victim.isPlayer))R.events.push({type:'inv',car:culprit,victim});
+  if(R.fx)R.events.push({type:'inv',car:culprit,victim});
 }
 function stewardsStep(R){
   if(!R.inv||!R.inv.length)return;
   for(let k=R.inv.length-1;k>=0;k--){const x=R.inv[k];if(R.t<x.t)continue;R.inv.splice(k,1);
     const v=x.v,hurt=v.dnf||v.recover>0||v.off||v.dWing>0.3||v.punct||x.power>220;
     let pen=0;if(v.wrecked)pen=10;else if(hurt)pen=5;
-    if(pen&&!x.c.dnf){x.c.pen+=pen;x.c.pens=(x.c.pens||0)+1;}
-    if(R.fx)R.events.push({type:'verdict',car:x.c,victim:v,pen});}
+    const rep=pen>0&&(x.c.pens||0)>=1;if(rep)pen+=5; /* v93: reincidente: 5 s más */
+    if(pen&&!x.c.dnf){x.c.pen+=pen;x.c.pens=(x.c.pens||0)+1;confAdd(R,x.c,-0.1);}
+    (R.rcLog=R.rcLog||[]).push({lap:Math.max(1,Math.min(R.laps,x.c.lap)),c:x.c.name,v:v.name,pen,rep,me:!!(x.c.isPlayer||v.isPlayer),dnf:!!x.c.dnf});
+    if(R.fx)R.events.push({type:'verdict',car:x.c,victim:v,pen,rep});}
 }
+/* v93: confianza. Sube al adelantar y con vueltas buenas; baja con errores, salidas, toques provocados, sanciones y al perder puestos.
+   Vuelve poco a poco a la de salida (~2 min). Efecto: ritmo ±CONFP/2 y errores ×(1,6−1,2·confianza). */
+let CONFP=0.014;
+function confAdd(R,c,d){if(c.conf==null||R.mode!=='race')return;const o=c.conf;c.conf=clamp(c.conf+d,0.05,0.95);
+  if(R.fx&&c.bot&&!c.dnf){if(o>=0.25&&c.conf<0.25&&!c.cfN){c.cfN=1;R.events.push({type:'nervous',car:c});}if(o<=0.8&&c.conf>0.8&&!c.cfC){c.cfC=1;R.events.push({type:'confident',car:c});}}}
+function confStep(R,dt){if(R.mode!=='race'||R.phase!=='race'||!R.standings)return;R.cfT=(R.cfT||0)+dt;if(R.cfT<0.5)return;R.cfT=0;const sc=R.sc&&R.sc.phase!=='gone';
+  R.standings.forEach((c,i)=>{if(c.conf==null)return;c.conf+=(c.conf0-c.conf)*0.004;
+    if(c._cp!=null&&!sc&&!c.pit&&!c.pittedThisLap&&!c.dnf&&!c.finished){const d=c._cp-i;if(d>0)confAdd(R,c,0.03*Math.min(2,d));else if(d<0)confAdd(R,c,-0.02*Math.min(2,-d));}
+    c._cp=i;});}
 // ---------- vuelta de formación y salida lanzada ----------
 function formationStep(R,dt){
   // todos en fila a ritmo tranquilo, haciendo eses para calentar gomas; al final se recolocan en la parrilla
@@ -1630,6 +1643,8 @@ function crossLine(R,c){
     c.pace=1+(Math.random()-0.5)*0.018*(1-(c.traits?c.traits.reg:0.5));
     // estilos. Irregular: vueltas muy rápidas y otras flojas. Metrónomo: siempre igual y, como no falla, un pelín más rápido.
     {const st=c.traits&&c.traits.style;if(st==='irregular')c.pace=Math.random()<0.25?1.012:1+(Math.random()-0.6)*0.04;else if(st==='metronomo')c.pace=1.002+(Math.random()-0.5)*0.003;}
+    if(c.bot&&c.lastLap&&c.bestLap&&c.lastLap<=c.bestLap+0.05)confAdd(R,c,0.03); /* v93: vuelta buena: más confianza */
+    if(c.conf!=null)c.pace*=1+CONFP*(c.conf-0.5); /* v93: con confianza, algo más fino; nervioso, algo más lento */
     if((c.lap>R.laps||(R.timedEnd&&R.standings&&R.standings.some(o=>o.finished)))&&!c.finished){c.finished=true;c.finishTime=t+c.pen;c.finLap=c.lap;c.pitReq=false;} /* v76: con reloj, tras la bandera todos acaban al cruzar la meta */
     else if(c.bot&&!c.finished){botStrategy(R,c);rollMistake(R,c);}
   }
@@ -1660,7 +1675,7 @@ function stepRace(R,dt){
   stepWeather(R,dt);
   if(R.sc&&R.standings)scStep(R,dt);
   if(R.standings)blueFlags(R,dt);
-  evoStep(R,dt);stewardsStep(R);
+  evoStep(R,dt);stewardsStep(R);confStep(R,dt);
   R.toT=(R.toT||0)+dt;if(R.toT>0.5){R.toT=0;teamOrders(R);rivalStep(R,0.5);}
   stepDebris(R,dt);pitClosure(R);craneStep(R,dt);debrisStep(R,dt);
   for(const c of cars)if(c.cleared&&!c.gone&&!c.crane&&c.clearAt!=null&&R.t>c.clearAt){c.gone=true;c.x=-1e5;c.y=-1e5;c.vx=c.vy=0;}
@@ -1721,7 +1736,7 @@ function stepRace(R,dt){
       const lim=inLane?wl+HW+3:wl-HW-3,bad=inLane?sl<lim:sl>lim;
       if(bad&&Math.abs(sl-wl)<40){const push=(lim-sl)*tr.pitSide;c.x+=tr.nx[c.idx]*push;c.y+=tr.ny[c.idx]*push;c.lat+=push;
         const nvx=tr.nx[c.idx],nvy=tr.ny[c.idx],vn=c.vx*nvx+c.vy*nvy;if(vn*push<0){c.vx-=1.3*vn*nvx;c.vy-=1.3*vn*nvy;c.vx*=0.9;c.vy*=0.9;if(Math.abs(vn)>60&&R.fx)R.events.push({type:'hit',x:c.x,y:c.y,power:Math.abs(vn),player:c.isPlayer});if(Math.abs(vn)>140&&R.damage)hurt(R,c,Math.abs(vn),0,1);}}}}
-    {const wasOff=c.off;c.off=al>W+kw&&!onPit;if(c.off&&!wasOff&&c.bot&&R.cnk&&R.phase==='race'&&!c.dnf){for(const dj of [0,-25]){const q=Math.floor((((c.idx+dj)%N)+N)%N/40);R.cnk[q]=Math.max(CNKMIN,R.cnk[q]-CNKD);}}}
+    {const wasOff=c.off;c.off=al>W+kw&&!onPit;if(c.off&&!wasOff&&c.bot&&R.phase==='race')confAdd(R,c,-0.04);if(c.off&&!wasOff&&c.bot&&R.cnk&&R.phase==='race'&&!c.dnf){for(const dj of [0,-25]){const q=Math.floor((((c.idx+dj)%N)+N)%N/40);R.cnk[q]=Math.max(CNKMIN,R.cnk[q]-CNKD);}}}
     if(onPit||al<=W)c.surf='asphalt';else if(al<=W+kw)c.surf=tr.corner[c.idx]?'kerb':'asphalt';
     else{const os=tr.outSurf[c.idx],out=Math.sign(c.lat)===tr.outSide[c.idx];c.surf=out&&os&&al<=(os===2?RUNOFF-28:GRAV_OUT)?(os===2?'concrete':'gravel'):'grass';}
     // límites de pista (jugador): solo cuenta si sale con las cuatro ruedas Y gana tiempo respecto a lo posible por dentro de la pista

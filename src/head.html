@@ -55,6 +55,9 @@ canvas{display:block}
 #lights .l.on{background:#e10600;box-shadow:0 0 18px #ff2a1a}
 #msg{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);font-size:40px;font-weight:800;text-shadow:0 3px 12px #000;display:none;white-space:nowrap;text-align:center}
 #msg small{display:block;font-size:18px;font-weight:600;opacity:.9}
+#rcBar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);transform:translateX(-50%);background:rgba(10,12,16,.9);border-left:4px solid #ffcc00;color:#fff;font:600 13px system-ui,sans-serif;padding:7px 12px;z-index:25;opacity:0;transition:opacity .35s;pointer-events:none;max-width:88vw;text-align:left}
+#rcBar.on{opacity:1}#rcBar b{color:#ffcc00;margin-right:8px;font-size:11px;letter-spacing:.08em}
+body.nohud #rcBar{display:none}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,12,30,.55);z-index:10}
 .card{background:linear-gradient(180deg,#0f2250,#0a1838);border:1px solid var(--line);border-radius:12px;padding:22px 26px;max-width:520px;width:calc(100% - 32px);box-shadow:0 10px 40px rgba(0,0,0,.5);max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box}
 h1{margin:0 0 2px;font-size:30px;letter-spacing:-.01em}
@@ -559,7 +562,7 @@ body.gridshow #hud,body.gridshow .tb{visibility:hidden}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v92</div>
+  <div id="verTag">v93</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
