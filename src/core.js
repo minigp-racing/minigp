@@ -410,6 +410,7 @@ function onPitLane(tr,c){const d=dOf(tr,c.idx);if(d<-(PITL+PITE+2)||d>PITL+PITE+
 const DIFF={facil:[0.84,0.93],normal:[0.91,0.985],dificil:[0.96,1.035],experto:[1.0,1.06]};
 /* v50: dificultad adaptativa: el nivel de los bots se ajusta tras cada carrera a tu ritmo (ADAPT, lo guarda la interfaz) */
 let ADAPT=0,WADAPT=0; /* v58: WADAPT = ritmo extra (o menos) de los bots con la pista mojada, aprendido aparte (dificultad adaptativa) */
+let FOLW=14; /* v94: margen lateral extra para seguir al de delante en curva */
 let FIGHTDEC=0.95,FIGHTW=40,FIGHTL1=1,DEFMIN=0.45,DEFK=0.4,WETLOOK=1,AQUAK=0.97; /* v50: bots que defienden (carácter mínimo y fuerza base) */
 
 // carácter de cada piloto: si no se ha definido a mano, se deriva de su nombre (siempre el mismo para el mismo piloto)
@@ -748,7 +749,7 @@ function botControl(R,c,dt){
   const agr=L1?T.agr*0.8:T.agr;
   for(const o of R.cars){
     if(o===c||o.pit||o.dnf||o.engineDead||(rc&&o===rc&&Math.abs(o.lat-c.lat)>CARW)||(R.sc&&(c.unlap||o.unlap)))continue;const d=o.prog-c.prog;
-    if(d>0&&d<(L1?22:18)&&Math.abs(o.lat-c.lat)<CARW+(L1?L1W:8)){
+    if(d>0&&d<(L1?22:18)&&Math.abs(o.lat-c.lat)<CARW+(L1?L1W:8)+(FOLW&&(tr.corner[c.idx]||tr.corner[(c.idx+8)%N])?FOLW:0)){ /* v94: en la curva las líneas convergen hacia el vértice: también sigue al que va algo desplazado (antes, toques rueda contra rueda y por detrás dentro de la curva) */
       // seguir al de delante: anticipa su frenada y guarda distancia según la velocidad
       const ov=Math.max(0,o.vx*tr.tx[o.idx]+o.vy*tr.ty[o.idx]),gap=d*tr.sp-(2*HL+(L1?9:6))-Math.abs(vf)*(L1?0.06:0.05)*(1-0.5*agr);
       const ob=o.brake>0.3?o.brake*brakeMax(o,ov)*(L1?0.32:0.25):0;
