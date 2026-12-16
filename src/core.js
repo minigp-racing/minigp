@@ -43,6 +43,7 @@ const COMPOUNDS={
 function wetFactor(comp,w){
   if(comp==='I')return 0.82+0.06*Math.min(w/0.35,1)-0.2*Math.max(0,w-0.6)/0.4;
   if(comp==='W')return 0.74+0.10*Math.min(w/0.6,1);
+  if(SLD>0){const x=Math.min(w,1);return 1-SLD*Math.min(x,0.2)-SLW*Math.max(0,x-0.2);} /* v95: en húmedo el liso es un patín: con 0,2 de agua ya pierde un 20 % (antes un 6 %); 0,5 → 0,64; encharcado ~0,36 */
   return 1-0.3*Math.min(w,1)-SLICKW*Math.max(0,Math.min(w,1)-0.3); /* v65: con lluvia fuerte los lisos apenas agarran (con 0,7 de agua ~0,6; encharcado ~0,4) */ // con secos en mojado: resbala bastante, pero el peligro real es el aquaplaning en los charcos
 }
 function wingAero(c,s){return 1+((c.wing==null?0.5:c.wing)-0.5)*0.45*Math.min(1,(s/VMAX)*(s/VMAX));}
@@ -304,15 +305,21 @@ function wetNeed(R,c){if(!R.weather||R.weather.type==='dry')return 0;const lap=(
 /* v65: duración de cada sesión de clasificación según la vuelta del circuito (los minutos elegidos valen para una vuelta de 90 s; como mínimo 3,3 vueltas) */
 function qTimeFor(lap,min){return Math.round(Math.max(min*60*Math.max(1,lap/90),3.3*lap));}
 let HITE=0.22,SLICKW=0.45,SLK=0.3,SLKW=0.13,WGRIP=0,WLOCK=0.67,WSLIDE=0.08, /* v68: el jugador ya no tiene menos agarre que los bots con agua (antes 0.08) y el pico es la mitad de traicionero (0.15) */ /* v66: lluvia un tercio menos resbaladiza (antes 0.2, 0.12, 1, 0.22) */ KERSP=0.28, /* v83: KERS +28 % de potencia (antes +20 %), igual para bots y jugador */ PITCLOSE=35,QGAP=4,HAZ=1,HAZD=70,HAZV=200,HAZA=230,PITHIT=1,WOSCR=0.12,WOAX=0.6,SCDEC=110,SCPASS=4,BOTGK=2, BOTPL=1, /* v62: bots con la física del jugador */ HITYK0=25,HITYM0=1.0,HITMU=0.45,PUNT0=45,PUNTW=150, /* v62: golpes */ DRYK=0.006,CNK0=1,CNKD=0.04,CNKMIN=1, /* v61: aprendizaje por curvas probado y desactivado (CNK0=1): no mejoraba en todos los circuitos */WXGAIN=5,WXK=0.55,UNDERCUT=true,UCLAPS=4,UCCOLD=1.0,REDPOW=640,REDWAIT=3.5;
+/* v95: agua en la pista más realista. Se moja según lo fuerte que llueva (chaparrón: ~1 min para empaparse; llovizna, varios) y se seca según
+   el aire y el sol (sol y calor: ~9 min hasta seca del todo; nublado y fresco o de noche, 20-30 min). Antes: 40 s para mojarse con cualquier lluvia
+   y ~6 min para secarse siempre igual. La trazada se sigue secando antes por el paso de los coches (R.dry). */
+let TITLE=null,TITLEP=0.004,WSPLIT=420,SLD=1,SLW=0.55,SLCOOL=0.1,WETK0=0.008,WETKR=0.03,DRYK0=0.0012,DRYKA=0.00011,DRYKS=0.0028;
+function wetK(r){return WETK0+WETKR*Math.min(1,r);}
+function dryK(R){const T=R.temps;if(!T)return DRYK;return DRYK0+DRYKA*Math.max(0,T.air-8)+DRYKS*T.sun*(1-(T.cloud==null?0.3:T.cloud));}
 function wxPlan(R){const Wt=R.weather;if(R.wxP&&Math.abs(R.wxP.t-Wt.t)<4)return R.wxP;
-  const lap=(R.est&&R.est.lap)||90,st=10,H=Math.max(200,lap*3.2);let w=R.meanWet||0,tg=w;const a=[w];
-  for(let t=st,i=1;t<=H;t+=st,i++){if(i%2===1)tg=forecastWet(R,[t]);w=clamp(w+(tg-w)*(tg>w?0.07:DRYK)*st,0,1);a.push(w);}
+  const lap=(R.est&&R.est.lap)||90,st=10,H=Math.max(200,lap*3.2),dK=dryK(R);let w=R.meanWet||0,tg=w;const a=[w];
+  for(let t=st,i=1;t<=H;t+=st,i++){if(i%2===1)tg=forecastWet(R,[t]);w=clamp(w+(tg-w)*(tg>w?wetK(tg/1.35):dK)*st,0,1);a.push(w);}
   return R.wxP={t:Wt.t,st,a};}
 function wxAt(P,t){const i=Math.max(0,Math.round(t/P.st));return P.a[Math.min(i,P.a.length-1)];}
 function wxRisk(c){const T=c.traits||{},st=T.style;if(c.wxRisk==null)c.wxRisk=(st==='cuidadoso'?1.4:st==='metronomo'?1.2:st==='agresivo'?0.7:st==='irregular'?0.8:1)*(0.85+Math.random()*0.3);return c.wxRisk;}
 /* v56: pérdida por vuelta (fracción de la vuelta en seco con medios) MEDIDA con los bots en Monza y Montmeló (scratchpad wxpace.js), agua 0-0,8.
    Antes salía de la fórmula de agarre y se quedaba muy corta: con 0,6-0,8 de agua los lisos pierden 40-50 s por vuelta, no 10. */
-const WXT={w:[0,0.2,0.4,0.6,0.8,1],M:[0,0.19,0.26,0.53,0.62,0.7],I:[0.14,0.145,0.16,0.26,0.42,0.55],W:[0.29,0.165,0.18,0.175,0.185,0.19]};
+const WXT={w:[0,0.2,0.4,0.6,0.8,1],M:[0,0.25,0.33,0.57,0.66,0.73], /* v95: lisos peores en húmedo (wetFactor y enfriamiento); antes [0,0.19,0.26,0.53,0.62,0.7] */I:[0.14,0.145,0.16,0.26,0.42,0.55],W:[0.29,0.165,0.18,0.175,0.185,0.19]};
 function wxTab(comp,w){const T=WXT[COMPOUNDS[comp].wet?comp:'M'],x=clamp(w,0,1)*5,i=Math.min(4,Math.floor(x)),f=x-i;return T[i]+(T[i+1]-T[i])*f+(COMPOUNDS[comp].wet?0:(1/COMPOUNDS[comp].grip-1)*0.5);}
 function wxLapK(comp,w,wear,risk){const gw=wear<0.75?1-0.12*wear:Math.max(0.68,0.91-1.25*(wear-0.75));
   let k=wxTab(comp,w)+WXK*(1/Math.sqrt(gw)-1);
@@ -354,11 +361,11 @@ function stepWeather(R,dt){
   Wt.t+=dt;Wt.acc+=dt;
   if(Wt.sur)for(const q of Wt.sur)if(!q.done&&Wt.t>=q.t+(q.kind==='shower'?25:30)){q.done=true;if(R.fx)R.events.push({type:'wxsurprise',kind:q.kind});}
   if(Wt.acc<0.2)return;const h=Wt.acc;Wt.acc=0;
-  const tr=R.tr,water=R.water;let sum=0;
+  const tr=R.tr,water=R.water,dK=dryK(R);let sum=0;
   for(let i=0;i<tr.N;i++){
     const r=rainAt(Wt,tr.xs[i],tr.ys[i],Wt.zoneS[i]);Wt.rainS[i]=r;
     const target=Math.min(1,r*1.35),w0=water[i];
-    water[i]=clamp(w0+(target-w0)*(target>w0?0.07:DRYK)*h,0,1);sum+=water[i];
+    water[i]=clamp(w0+(target-w0)*(target>w0?wetK(r):dK)*h,0,1);sum+=water[i];
     if(r>0.15&&R.dry)R.dry[i]*=Math.exp(-0.35*r*h); // si vuelve a llover, la trazada se moja otra vez
   }
   R.meanWet=sum/tr.N;
@@ -573,6 +580,10 @@ function makeSession(cfg){
      el rival sale más agresivo y defiende más contra ti (c.rival 0-1). */
   if(cfg.mode==='race'&&cfg.rivals)for(const c of cars){const sc=cfg.rivals[c.id];if(!sc||c.isPlayer)continue;const r=Math.min(1,sc/4);c.rival=r;
     const T=c.traits||{};c.traits=Object.assign({},T,{agr:Math.min(1,(T.agr==null?0.5:T.agr)+0.25*r),def:Math.min(1,(T.def==null?0.5:T.def)+0.2*r)});}
+  /* v95: el campeonato en juego (TITLE lo pone la interfaz: {id:{role:'lead'|'chase'|'out',k:0-1}}; k crece con la temporada).
+     El líder arriesga menos (menos agresivo, menos errores); los que aún pueden ganarlo aprietan (más ritmo y más agresivos, algo más de errores). */
+  if(cfg.mode==='race'&&TITLE)for(const c of cars){const t=TITLE[c.id];if(!t||t.role==='out')continue;c.title=t;if(c.isPlayer)continue;const T=c.traits||{},a0=T.agr==null?0.5:T.agr;
+    c.traits=Object.assign({},T,t.role==='lead'?{agr:clamp(a0-0.3*t.k,0,1),def:Math.min(1,(T.def==null?0.5:T.def)+0.15*t.k)}:{agr:Math.min(1,a0+0.25*t.k)});}
   /* v93: confianza (0-1) de cada piloto en la carrera; parte de su forma en el campeonato (cfg.form, -1..1) */
   for(const c of cars){const f=cfg.form&&cfg.form[c.id]||0;c.form=f;c.conf0=clamp(0.5+0.25*f,0.15,0.85);c.conf=c.conf0;}
   R.standings=cars.slice();
@@ -592,7 +603,7 @@ function makeTemps(R,seed){const tr=R.tr,t=SESS_TOD,r=((Math.sin((seed||1)*12.98
   R.temps={air0:air,air,sun,track:air+16*sun*(R.weather&&R.weather.type!=='dry'?0.5:1)};trackTempStep(R,600);}
 /* nubosidad: con tiempo variable o lluvia, lo que llueva sobre el circuito (y algo de nubes siempre) */
 function trackTempStep(R,dt){const T=R.temps;if(!T)return;const Wt=R.weather,tr=R.tr;let rain=0,cloud=0.05;
-  if(Wt&&Wt.type!=='dry'){const b=tr.bounds;rain=b?rainAt(Wt,(b.minX+b.maxX)/2,(b.minY+b.maxY)/2,1):0.3;cloud=Math.min(1,(Wt.type==='rain'?0.6:0.3)+rain*1.4);}
+  if(Wt&&Wt.type!=='dry'){const b=tr.bounds;rain=b?rainAt(Wt,(b.minX+b.maxX)/2,(b.minY+b.maxY)/2,1):0.3;cloud=Math.min(1,(Wt.type==='rain'?0.6:0.3)+rain*1.4);}T.cloud=cloud;
   const wet=R.meanWet||0;T.air+=(T.air0-4*Math.min(1,rain)-T.air)*Math.min(1,dt/90);
   const tgt=T.air+16*T.sun*(1-cloud)*(1-0.85*Math.min(1,wet*1.5))-2*Math.min(1,wet*2);
   T.track+=(tgt-T.track)*Math.min(1,dt/(tgt<T.track?(wet>0.15?70:200):260));}
@@ -613,7 +624,7 @@ function tyreHeat(R,c,v,loadG,dt,ax,alat){ // loadG: aceleración total en g
   const heat=(2.1*loadG*Math.min(1.1,v/VMAX)+4*c.skid+(c.surf==='grass'||c.surf==='gravel'?2*Math.min(1,v/150):0))*C.heat;
   if(!c.tts)c.tts=[c.tt,c.tt,c.tt,c.tt];
   const w=ax==null?[1,1,1,1]:tyreDist(c,ax,alat);c.tdist=w;let sum=0;
-  for(let i=0;i<4;i++){const T=c.tts[i],cool=0.035*(T-amb)*(0.5+v/VMAX)+(c.wet||0)*0.035*(T-amb) /* v71: el agua enfría como el aire (antes 0,09: las gomas de lluvia se quedaban a 20-30 °C, por debajo de su ventana) */;c.tts[i]=clamp(T+(heat*w[i]-cool)*dt,amb,160);sum+=c.tts[i];}
+  for(let i=0;i<4;i++){const T=c.tts[i],cool=0.035*(T-amb)*(0.5+v/VMAX)+(c.wet||0)*(c.compound==='I'||c.compound==='W'?0.035:SLCOOL)*(T-amb) /* v95: el agua enfría mucho más los lisos (sin dibujo, toda la goma en contacto con el agua) */ /* v71: el agua enfría como el aire (antes 0,09: las gomas de lluvia se quedaban a 20-30 °C, por debajo de su ventana) */;c.tts[i]=clamp(T+(heat*w[i]-cool)*dt,amb,160);sum+=c.tts[i];}
   c.tt=sum/4;
   // v45: graining. Deslizar con la goma por debajo de su temperatura levanta la superficie (sobre todo el blando):
   // agarra hasta un 8 % menos; conduciendo limpio se va limpiando en ~2 vueltas. En mojado no se forma.
@@ -1288,7 +1299,7 @@ function rollMistake(R,c){
   const press=Math.min(1,(c.pressure||0)/25);c.pressure=0; // v44: segundos con alguien encima en la vuelta que acaba
   if(!R.inc||R.mode!=='race'||c.mistake||c.lap<2||(R.sc&&R.sc.phase!=='gone'))return; // en la primera vuelta no hay errores aleatorios: bastante lío hay ya
   const T=c.traits||{agr:0.5,reg:0.5},C=COMPOUNDS[c.compound];
-  let p=0.035*[0,0.5,1,2][R.inc]*(1.9-c.skill)*(0.7+0.9*(1-T.reg))*(0.8+0.5*T.agr)*(1+2.2*(R.meanWet||0))*(c.wear>0.6?1.6:1)*(c.tt<C.win[0]-8?1.5:1)*(1+1.6*press)*({metronomo:0.4,irregular:1.5,cuidadoso:0.7,agresivo:1.1}[T.style]||1)*(c.conf==null?1:1.6-1.2*c.conf); /* v93: nervioso falla más */
+  let p=0.035*[0,0.5,1,2][R.inc]*(1.9-c.skill)*(0.7+0.9*(1-T.reg))*(0.8+0.5*T.agr)*(1+2.2*(R.meanWet||0))*(c.wear>0.6?1.6:1)*(c.tt<C.win[0]-8?1.5:1)*(1+1.6*press)*({metronomo:0.4,irregular:1.5,cuidadoso:0.7,agresivo:1.1}[T.style]||1)*(c.conf==null?1:1.6-1.2*c.conf)*(c.title?(c.title.role==='lead'?1-0.35*c.title.k:1+0.25*c.title.k):1); /* v93: nervioso falla más */
   /* v92: en seco, con gomas en su punto y sin nadie encima, los errores sin motivo se veían raros: menos */
   const calm=(R.meanWet||0)<0.1&&c.wear<0.5&&c.tt>=C.win[0]-4&&press<0.2&&!(c.dWing>0.2||c.dSusp>0.3||c.dRear>0.3);if(calm)p*=0.6;
   if(Math.random()>p)return;
@@ -1364,12 +1375,13 @@ function teamOrders(R){
     const d=mate.prog-c.prog;if(d<=0||d>14)continue;
     const fast=c.skill*c.pace*(1-0.5*c.wear),slow=mate.skill*mate.pace*(1-0.5*mate.wear);
     c.mateBehindT=(c.mateBehindT||0)+0.5;
-    if(fast>slow*1.01&&c.mateBehindT>12&&!mate.yieldTo&&!(c.orderCool>R.t)){mate.yieldTo=c.id;mate.yieldUntil=R.t+10;c.orderCool=R.t+90;c.mateBehindT=0;if(R.fx)R.events.push({type:'teamorder',car:mate,to:c});}}
+    const prio=c.title&&c.title.role!=='out'&&c.title.k>0.4&&!(mate.title&&mate.title.role!=='out'); /* v95: el compañero que pelea por el título tiene prioridad al final de la temporada */
+    if((fast>slow*1.01||prio)&&c.mateBehindT>(prio?4:12)&&!mate.yieldTo&&!(c.orderCool>R.t)){mate.yieldTo=c.id;mate.yieldUntil=R.t+10;c.orderCool=R.t+90;c.mateBehindT=0;if(R.fx)R.events.push({type:'teamorder',car:mate,to:c});}}
   /* v50: órdenes de equipo con el jugador. Si vas pegado a tu compañero (bot) y eres más rápido, te deja pasar;
      si él te alcanza y es más rápido, el equipo te pide que le dejes pasar (sin sanción si no obedeces). */
   {const p=R.player;if(p&&!p.bot&&!p.dnf&&!p.pit&&!p.finished&&p.lap>=2){const m=R.cars.find(o=>o!==p&&o.team===p.team&&o.bot&&!o.dnf&&!o.pit&&!o.finished);
     if(m){const d=m.prog-p.prog,pl=p.lastLap||1e9,ml=m.lastLap||1e9;
-      if(d>0&&d<14){p.mateBehindT=(p.mateBehindT||0)+0.5;if(p.mateBehindT>10&&pl<ml+0.15&&!m.yieldTo&&!(p.orderCool>R.t)){m.yieldTo=p.id;m.yieldUntil=R.t+10;p.orderCool=R.t+90;p.mateBehindT=0;if(R.fx)R.events.push({type:'teamorder',car:m,to:p});}}
+      if(d>0&&d<14){p.mateBehindT=(p.mateBehindT||0)+0.5;if(p.mateBehindT>10&&(pl<ml+0.15||(p.title&&p.title.role!=='out'&&p.title.k>0.4&&!(m.title&&m.title.role!=='out')))&&!m.yieldTo&&!(p.orderCool>R.t)){m.yieldTo=p.id;m.yieldUntil=R.t+10;p.orderCool=R.t+90;p.mateBehindT=0;if(R.fx)R.events.push({type:'teamorder',car:m,to:p});}}
       else p.mateBehindT=0;
       if(d<0&&d>-14){m.mateBehindT=(m.mateBehindT||0)+0.5;const fast=ml<pl-0.4||(p.wear-m.wear>0.25);
         if(m.mateBehindT>12&&fast&&!p.askYield&&!(m.orderCool>R.t)){p.askYield={id:m.id,t:R.t,prog:m.prog-p.prog};m.orderCool=R.t+120;m.mateBehindT=0;if(R.fx)R.events.push({type:'teamorder_me',car:p,to:m});}}
@@ -1466,9 +1478,9 @@ function formationStep(R,dt){
 // Un golpe muy fuerte rompe el coche: salen ruedas, alerones, morro y paneles que se deslizan, rebotan en los muros
 // y se pueden golpear. El chasis queda parado. Los comisarios los retiran durante el safety car.
 function addDebris(R,c,type,lx,ly,vx,vy,spread){
-  if(!R.debris)R.debris=[];if(R.debris.length>260)R.debris.shift();
+  if(!R.debris)R.debris=[];if(R.debris.length>260){const j=R.debris.findIndex(q=>q.type==='shard'||q.type==='bit');R.debris.splice(j>=0?j:0,1);} /* v95: sobran restos: se van antes las astillas que las piezas grandes */
   const ca=Math.cos(c.a),sa=Math.sin(c.a),a=Math.random()*Math.PI*2,sp=spread*(0.4+Math.random()*0.8);
-  const sz={wheel:3.2,fwing:6,rwing:4,nose:4,panel:4,plate:3,mirror:1.4,bit:1.6,shard:1}[type]||3;
+  const sz={wheel:3.2,fwing:6,rwing:4,nose:4,panel:4,plate:3,mirror:1.4,bit:1.6,shard:1,rear:7,engcover:4.5,sidepod:4.5,arm:2.5,floor:5}[type]||3;
   const d={type,x:c.x+ca*lx-sa*ly,y:c.y+sa*lx+ca*ly,vx:vx+Math.cos(a)*sp,vy:vy+Math.sin(a)*sp,a:c.a+(Math.random()-0.5)*2,va:(Math.random()-0.5)*(type==='wheel'?6:14),
     r:sz,color:type==='rwing'||type==='fwing'?c.color2:c.color,idx:c.idx,lat:0,t:R.t,clearAt:null};
   R.debris.push(d);return d;
@@ -1487,7 +1499,15 @@ function wreck(R,c,power,lx,ix,iy){
   [[-12,-7,2],[-12,7,3]].forEach(([ax,ay,i])=>{if(Math.random()<0.35+0.6*(1-front)+(power>400?0.2:0)){add('wheel',ax,ay,1);c.wOff[i]=true;}});
   if(Math.random()<0.5+0.5*front){add('fwing',17,0,1.1);if(Math.random()<0.6)add('plate',17,(Math.random()<0.5?-1:1)*7,1.2);}
   if(Math.random()<0.4+0.6*front)add('nose',14,0,1);
-  if(Math.random()<0.4+0.6*(1-front)+(power>400?0.3:0)){add('rwing',-17,0,0.9);c.rwOff=true;if(Math.random()<0.6)add('plate',-17,(Math.random()<0.5?-1:1)*5,1.1);}
+  /* v95: golpe brutal: el coche se parte. La trasera (caja de cambios, suspensión, alerón y las ruedas que sigan puestas) sale por su lado */
+  if(power>WSPLIT&&Math.random()<0.55){const d=add('rear',-14,0,0.55);d.wh=[!c.wOff[2],!c.wOff[3]];d.color2=c.color2;c.split=true;c.wOff[2]=c.wOff[3]=true;c.rwOff=true;}
+  /* v95: piezas grandes reconocibles: tapa del motor, pontones, brazos de suspensión y trozos del fondo plano */
+  const bg=clamp((power-200)/300,0.6,1.6);
+  if(!c.split&&Math.random()<0.35+0.25*bg)add('engcover',-4,0,0.9);
+  for(const s of [-1,1])if(Math.random()<0.2+0.25*bg)add('sidepod',0,s*6,1);
+  for(let k=0;k<1+Math.floor(Math.random()*3*bg);k++)add('arm',(Math.random()<0.5?11:-11),(Math.random()<0.5?-6:6),1.2);
+  if(Math.random()<0.3+0.3*bg)add('floor',0,0,0.8);
+  if(!c.split&&Math.random()<0.4+0.6*(1-front)+(power>400?0.3:0)){add('rwing',-17,0,0.9);c.rwOff=true;if(Math.random()<0.6)add('plate',-17,(Math.random()<0.5?-1:1)*5,1.1);}
   // v45: golpe brutal: el coche vuela y da vueltas de campana (se ve el fondo plano), y es más fácil que arda
   if(power>330){const dur=0.8+Math.min(1.3,(power-330)/280);c.tumble={t0:R.t,dur,spins:1+Math.floor(Math.random()*1.6+(power-330)/260),axis:Math.random()<0.6?0:1};c.air=dur;c.airT=R.t;}
   const big=clamp((power-200)/300,0.6,1.6);
@@ -1504,6 +1524,10 @@ function wreck(R,c,power,lx,ix,iy){
   scTrigger(R,c,true);
 }
 function looseParts(R,c,lx){ // golpe serio sin romper: se suelta un trozo de alerón o un panel y saltan astillas
+  /* v95: también se pierde a veces un retrovisor, un brazo de suspensión o un trozo de pontón */
+  if(Math.random()<0.25)addDebris(R,c,'mirror',4,(Math.random()<0.5?-1:1)*5,c.vx*0.5,c.vy*0.5,110);
+  if(Math.random()<0.2)addDebris(R,c,'arm',lx>0?11:-11,(Math.random()<0.5?-6:6),c.vx*0.5,c.vy*0.5,100);
+  if(Math.random()<0.2)addDebris(R,c,'sidepod',0,(Math.random()<0.5?-6:6),c.vx*0.5,c.vy*0.5,90);
   addDebris(R,c,lx>10?'fwing':Math.random()<0.5?'panel':'plate',lx>10?17:0,0,c.vx*0.5,c.vy*0.5,90);if(lx>10)c.dWing=Math.max(c.dWing,0.65);
   for(let k=0;k<6+Math.floor(Math.random()*6);k++)addDebris(R,c,Math.random()<0.5?'bit':'shard',lx,0,c.vx*0.5,c.vy*0.5,140);
 }
@@ -1515,7 +1539,7 @@ function stepDebris(R,dt){
   for(let k=D.length-1;k>=0;k--){const d=D[k];
     if(d.clearAt!=null&&R.t>d.clearAt){D.splice(k,1);continue;}
     const v=Math.hypot(d.vx,d.vy);
-    if(v>0.5){const on=Math.abs(d.lat)<W+KERB,mu=({wheel:0.5,shard:1.7,bit:1.4,mirror:1.3,panel:1,plate:1}[d.type]||0.85)*(on?1:2.2)*G /* v46: los restos resbalan más lejos */,dv=Math.min(v,mu*dt);d.vx-=d.vx/v*dv;d.vy-=d.vy/v*dv;}
+    if(v>0.5){const on=Math.abs(d.lat)<W+KERB,mu=({wheel:0.5,shard:1.7,bit:1.4,mirror:1.3,panel:1,plate:1,rear:0.7,engcover:0.9,sidepod:0.9,arm:1.3,floor:0.8}[d.type]||0.85)*(on?1:2.2)*G /* v46: los restos resbalan más lejos */,dv=Math.min(v,mu*dt);d.vx-=d.vx/v*dv;d.vy-=d.vy/v*dv;}
     else{d.vx=0;d.vy=0;}
     d.va*=Math.exp(-(d.type==='wheel'?0.6:1.8)*dt);d.a+=d.va*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;
     locate(tr,d);
@@ -1645,7 +1669,7 @@ function crossLine(R,c){
     // estilos. Irregular: vueltas muy rápidas y otras flojas. Metrónomo: siempre igual y, como no falla, un pelín más rápido.
     {const st=c.traits&&c.traits.style;if(st==='irregular')c.pace=Math.random()<0.25?1.012:1+(Math.random()-0.6)*0.04;else if(st==='metronomo')c.pace=1.002+(Math.random()-0.5)*0.003;}
     if(c.bot&&c.lastLap&&c.bestLap&&c.lastLap<=c.bestLap+0.05)confAdd(R,c,0.03); /* v93: vuelta buena: más confianza */
-    if(c.conf!=null)c.pace*=1+CONFP*(c.conf-0.5); /* v93: con confianza, algo más fino; nervioso, algo más lento */
+    if(c.conf!=null)c.pace*=1+CONFP*(c.conf-0.5);if(c.title&&c.title.role==='chase'&&!c.isPlayer)c.pace*=1+TITLEP*c.title.k; /* v95: necesita puntos: aprieta */ /* v93: con confianza, algo más fino; nervioso, algo más lento */
     if((c.lap>R.laps||(R.timedEnd&&R.standings&&R.standings.some(o=>o.finished)))&&!c.finished){c.finished=true;c.finishTime=t+c.pen;c.finLap=c.lap;c.pitReq=false;} /* v76: con reloj, tras la bandera todos acaban al cruzar la meta */
     else if(c.bot&&!c.finished){botStrategy(R,c);rollMistake(R,c);}
   }
