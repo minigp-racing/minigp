@@ -5,15 +5,17 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let DPR=1,VW=0,VH=0;
 let COMPACT=false,PORTRAIT=false,UI_U=1;
-/* v95: resolución dinámica. Si los fps bajan de ~47 durante 2 s, el juego se dibuja con un 10 % menos de resolución (hasta el 55 %); si van sobrados un rato, la recupera.
-   En PC con pantalla grande y la imagen cinematográfica, el lienzo tiene ~3 millones de píxeles y la tarjeta gráfica no llegaba. */
-let RSCALE=1;const DYN={t:0,lo:0,hi:0,fps:60};
-function dynRes(raw){if(typeof settings==='undefined'||settings.dynres===0||document.hidden||paused||attract||!R||(typeof ui!=='undefined'&&ui.resultsShown)||raw>0.25){DYN.lo=DYN.hi=0;DYN.t=0;return;}
+/* v97: resolución. Tope de píxeles según la calidad (a pantalla completa con la escala de Windows eran 3,2 millones y cada fotograma costaba 22 ms) y,
+   en Automática, la resolución baja si no llega a ~50 fps y se recuerda para la próxima vez. Si al subirla vuelve a ir mal, no lo intenta más en la sesión. */
+let RSCALE=1;const DYN={t:0,lo:0,hi:0,fps:60,cap:1,upT:-99,T:0};
+function gfxQ(){try{return settings.gfx||'auto';}catch(e){return 'auto';}} /* al arrancar se llama antes de que exista settings */
+function dynRes(raw){DYN.T+=raw;if(typeof settings==='undefined'||gfxQ()!=='auto'||document.hidden||paused||attract||!R||ui.resultsShown||ui.load||raw>0.25){DYN.lo=DYN.hi=0;DYN.t=0;return;}
   DYN.fps+=(1/Math.max(0.004,raw)-DYN.fps)*0.05;DYN.t+=raw;if(DYN.t<0.5)return;DYN.t=0;
-  if(DYN.fps<47){DYN.lo++;DYN.hi=0;}else if(DYN.fps>57){DYN.hi++;DYN.lo=0;}else{DYN.lo=0;DYN.hi=0;}
-  if(DYN.lo>=4&&RSCALE>0.55){RSCALE=Math.max(0.55,+(RSCALE-0.1).toFixed(2));DYN.lo=0;DYN.fps=55;resize();}
-  else if(DYN.hi>=24&&RSCALE<1){RSCALE=Math.min(1,+(RSCALE+0.1).toFixed(2));DYN.hi=0;resize();}}
-function resize(){DPR=Math.min(2,window.devicePixelRatio||1)*RSCALE;VW=innerWidth;VH=innerHeight;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);cv.style.width=VW+'px';cv.style.height=VH+'px';
+  if(DYN.fps<50){DYN.lo++;DYN.hi=0;}else if(DYN.fps>57){DYN.hi++;DYN.lo=0;}else{DYN.lo=0;DYN.hi=0;}
+  const set=v=>{RSCALE=+v.toFixed(2);DYN.lo=DYN.hi=0;resize();settings.rs=RSCALE;try{saveSettings();}catch(e){}};
+  if(DYN.lo>=4){DYN.fps=56;if(DYN.T-DYN.upT<25)DYN.cap=Math.max(0.6,RSCALE-0.1);if(RSCALE>0.6)set(Math.max(0.6,RSCALE-0.1));else if(FX.on){FX.st=-1;FX.on=false;FX.g=0;DYN.lo=0;}}
+  else if(DYN.hi>=40&&RSCALE<DYN.cap){DYN.upT=DYN.T;set(Math.min(DYN.cap,RSCALE+0.1));}}
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);VW=innerWidth;VH=innerHeight;{const cap=gfxQ()==='lo'?1.2e6:gfxQ()==='hi'?2.6e6:2.1e6;DPR*=Math.min(1,Math.sqrt(cap/Math.max(1,VW*VH*DPR*DPR)))*(gfxQ()==='auto'?RSCALE:1);}cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);cv.style.width=VW+'px';cv.style.height=VH+'px';
   COMPACT=VW<760||VH<520;PORTRAIT=VH>VW;document.body.classList.toggle('compact',COMPACT);document.body.classList.toggle('portrait',COMPACT&&PORTRAIT);document.body.classList.toggle('land',COMPACT&&!PORTRAIT);
   UI_U=COMPACT?clamp((PORTRAIT?VW/390:VH/340),0.85,1.4):1;document.body.style.setProperty('--u',UI_U.toFixed(3));try{tbApply();}catch(e){}}
 /* v79: al girar el móvil, el evento de cambio de tamaño llega a veces ANTES de que el navegador actualice el ancho y el alto
@@ -42,6 +44,10 @@ let newChamp={tracks:[0,1,2,3,4,5,6,7,8,9],laps:5,diff:'normal',quali:1,mult:1,c
 const STORES={settings,newChamp};
 function saveTeams(){sset('minigp3_teams',TEAMS);}
 function saveChamp(){if(CH&&CH.career){if(CR){CR.ch=CH;sset('minigp6_career',CR);}}else sset('minigp4_champ',CH);}
+/* v97: las opciones de imagen se reducen a Calidad (gfx: auto/hi/lo) y Cámara (view: tilt/top/rot); las antiguas (cine, tilt, real3d, dynres, cam…) salen de ellas */
+function applyGfx(){if(!settings.gfx)settings.gfx='auto';if(!settings.view)settings.view=settings.cam==='rot'?'rot':settings.tilt===0?'top':'tilt';
+  settings.cam=settings.view==='rot'?'rot':'fixed';settings.tilt=settings.view==='tilt'?1:0;settings.cine=settings.gfx==='lo'?0:1;settings.real3d=1;settings.realtex=1;settings.reallook=1;}
+applyGfx();if(settings.gfx==='auto')RSCALE=Math.min(1,Math.max(0.6,settings.rs||0.9));resize();
 setUsePhoto(settings.photo===1); /* v45: foto aérea solo si se eligió en Ajustes */
 ADAPT=0;WADAPT=settings.adaptW||0;
 /* v73: al cargar por primera vez (sin ajustes guardados) una migración llamaba aquí antes de existir ui y el juego no arrancaba */
@@ -159,7 +165,7 @@ function realTex(name){
     g.putImageData(id,0,0);
     if(name==='grass'){g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,0,S,S/4);g.fillRect(0,S/2,S,S/4);}
     const pat=ctx.createPattern(o,'repeat');if(pat.setTransform)pat.setTransform(new DOMMatrix().scale(cf.scale));
-    PAT[name]=pat;TILES.forEach(v=>tileFree.push(v.c));TILES.clear();};
+    PAT[name]=pat;clearTiles();};
   im.src=TEXDATA[name];
 }
 /* v46: texturas fotográficas reales (primero se probaron en Monza; ahora en todos los circuitos), sin teñir (Poly Haven, CC0), a su tamaño aproximado en metros (6,5 px = 1 m).
@@ -677,7 +683,7 @@ function stepHtml(label,store,key,opts){const cur=String(STORES[store][key]);con
 document.addEventListener('click',e=>{const b=e.target.closest('.stp .ctl button');if(!b)return;const w=b.closest('.stp'),store=STORES[w.dataset.store],k=w.dataset.set,opts=JSON.parse(w.dataset.opts);
   let i=opts.findIndex(o=>String(o[0])===String(store[k]));i=((i<0?0:i)+(+b.dataset.d)+opts.length)%opts.length;store[k]=NUMKEYS.includes(k)?parseInt(opts[i][0],10):opts[i][0];w.querySelector('.val').textContent=opts[i][1];if(k==='fmt'){if(store.fmt==='endu'&&(store.tod||'day')==='day')store.tod='d2n';try{saveSettings();}catch(e){}setTimeout(()=>openQuick(),0);} /* v76: cambia Vueltas/Duración */
   if(w.dataset.store==='settings')saveSettings();if((k==='track'||k==='laps')&&!$('quick').classList.contains('hidden'))openQuick();});
-const NUMKEYS=['dynres','gridShow','podium','cine','tilt','tvcam','realtex','reallook','qlive','qlen','radioLvl','track','laps','quali','mult','cars','damage','aids','incidents','weekend','autoRep','formation','scOn','radio','voice','snd','ghost','vib','drsAuto','cornerHint','qfmt','adaptOn','carStyle','perf','real3d','ghostRace','endMin','q2tyre'];
+const NUMKEYS=['gridShow','podium','cine','tilt','tvcam','realtex','reallook','qlive','qlen','radioLvl','track','laps','quali','mult','cars','damage','aids','incidents','weekend','autoRep','formation','scOn','radio','voice','snd','ghost','vib','drsAuto','cornerHint','qfmt','adaptOn','carStyle','perf','real3d','ghostRace','endMin','q2tyre'];
 document.addEventListener('click',e=>{
   const b=e.target.closest('.seg button');if(!b)return;
   const seg=b.parentElement,store=STORES[seg.dataset.store],k=seg.dataset.set,v=b.dataset.v;
@@ -685,7 +691,7 @@ document.addEventListener('click',e=>{
   if(seg.dataset.multi){const n=+v,arr=store[k],i=arr.indexOf(n);if(i>=0){if(arr.length>1)arr.splice(i,1);}else{arr.push(n);arr.sort((a,b)=>a-b);}
     b.classList.toggle('sel',arr.includes(n));}
   else{seg.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');store[k]=NUMKEYS.includes(k)?parseInt(v,10):v;}
-  if(seg.dataset.store==='settings'){saveSettings();if(k==='cam'){camMode=store.cam;clearTiles();}if(k==='snd')muted=store.snd===0;}
+  if(seg.dataset.store==='settings'){saveSettings();if(k==='view'||k==='gfx'){if(k==='gfx'){RSCALE=0.9;DYN.cap=1;settings.rs=0.9;if(FX.st===-1)FX.st=0;}applyGfx();saveSettings();camMode=settings.cam;resize();if(!attract&&R&&!ui.resultsShown&&k==='view')loadStart();}if(k==='snd')muted=store.snd===0;}
   if((k==='track'||k==='laps')&&seg.dataset.store==='settings'&&!$('quick').classList.contains('hidden'))openQuick();
 });
 const TRACK_OPTS=TRACKS.map((t,i)=>[i,t.short||t.name]);
@@ -766,7 +772,9 @@ function voiceSelect(){const vs=esVoices(),best=pickVoice();if(!vs.length)return
 function openSettings(){
   $('steerSeg').innerHTML=segHtml('settings','steer',OPT.steer);$('steerAdjMenu').innerHTML=steerAdjHtml();$('engSnd').innerHTML=engSoundHtml();
   $('sndOpts').innerHTML=`<span class="fl">Ingeniero por radio</span>${segHtml('settings','voice',OPT.voice)}<span class="fl">Cuánto habla</span>${segHtml('settings','radioLvl',[[0,'Solo lo importante'],[1,'Normal']])}<span class="fl">Voz del ingeniero</span>${voiceSelect()}<span class="fl">Sonido general</span>${segHtml('settings','snd',[[1,'Activado'],[0,'Silencio']])}<span class="fl">Vibración (móvil)</span>${segHtml('settings','vib',[[1,'Suave'],[2,'Fuerte'],[0,'No']])}<div class="hint">En pianos, hierba y grava, bloqueos, patinaje y golpes. En iPhone el navegador no permite vibrar.</div>`;
-  $('viewOpts').innerHTML=`<span class="fl">Cámara</span>${segHtml('settings','cam',[['fixed','Fija (norte arriba)'],['rot','Detrás del coche']])}<span class="fl">Zoom en el móvil</span>${segHtml('settings','mzoom',[[2,'Cerca'],[1,'Normal'],[0,'Lejos']])}<span class="fl">Repeticiones</span>${segHtml('settings','tvcam',[[1,'Cámaras de TV'],[0,'Detrás del coche']])}<span class="fl">Presentación de la parrilla antes de la salida</span>${segHtml('settings','gridShow',[[1,'Sí'],[0,'No']])}<span class="fl">Ceremonia del podio al acabar</span>${segHtml('settings','podium',[[1,'Sí'],[0,'No']])}<span class="fl">Imagen cinematográfica (brillos, color de TV, grano)</span>${segHtml('settings','cine',[[1,'Sí'],[0,'No']])}<span class="fl">Cámara inclinada (perspectiva; necesita la imagen cinematográfica)</span>${segHtml('settings','tilt',[[1,'Sí'],[0,'No']])}<span class="fl">Circuito en 3D (necesita internet)</span>${segHtml('settings','real3d',[[1,'Sí'],[0,'No']])}<span class="fl">Resolución dinámica (baja la resolución si van pocos fps)</span>${segHtml('settings','dynres',[[1,'Sí'],[0,'No']])}<span class="fl">Medidor de rendimiento (fps y tirones)</span>${segHtml('settings','perf',[[0,'No'],[1,'Sí']])}<span class="fl">Coche fantasma en clasificación</span>${segHtml('settings','ghost',[[1,'Sí'],[0,'No']])}<span class="fl">Fantasma en carrera (tu mejor vuelta)</span>${segHtml('settings','ghostRace',[[1,'Sí'],[0,'No']])}<span class="fl">Aviso de curva siguiente</span>${segHtml('settings','cornerHint',[[1,'Primeras vueltas'],[2,'Siempre'],[0,'No']])}<span class="fl">DRS</span>${segHtml('settings','drsAuto',[[0,'Manual (pulsar F o KERS/DRS)'],[1,'Automático']])}`;
+  $('viewOpts').innerHTML=`<span class="fl">Calidad</span>${segHtml('settings','gfx',[['auto','Automática'],['hi','Bonita'],['lo','Fluida']])}<div class="hint">Automática se adapta a tu equipo para que vaya fluido. Elige Fluida en equipos modestos.</div><span class="fl">Cámara</span>${segHtml('settings','view',[['tilt','En perspectiva'],['top','Desde arriba'],['rot','Detrás del coche']])}${document.body.classList.contains('touch')?'<span class="fl">Zoom</span>'+segHtml('settings','mzoom',[[2,'Cerca'],[1,'Normal'],[0,'Lejos']]):''}
+    <details class="fold"><summary>Más opciones<small>escenas, repeticiones, fantasma</small></summary><div style="padding:6px 0"><span class="fl">Presentación de la parrilla</span>${segHtml('settings','gridShow',[[1,'Sí'],[0,'No']])}<span class="fl">Ceremonia del podio</span>${segHtml('settings','podium',[[1,'Sí'],[0,'No']])}<span class="fl">Cámara de las repeticiones</span>${segHtml('settings','tvcam',[[1,'De televisión'],[0,'Detrás del coche']])}<span class="fl">Fantasma en clasificación</span>${segHtml('settings','ghost',[[1,'Sí'],[0,'No']])}<span class="fl">Fantasma en carrera</span>${segHtml('settings','ghostRace',[[1,'Sí'],[0,'No']])}<span class="fl">Mostrar fps</span>${segHtml('settings','perf',[[0,'No'],[1,'Sí']])}</div></details>`;
+  $('driveOpts').innerHTML=`<span class="fl">DRS</span>${segHtml('settings','drsAuto',[[0,'Manual (tecla F o KERS/DRS)'],[1,'Automático']])}<span class="fl">Aviso de la curva siguiente</span>${segHtml('settings','cornerHint',[[1,'Primeras vueltas'],[2,'Siempre'],[0,'No']])}`;
   $('engPick').onclick=engWavPick;if($('engDel'))$('engDel').onclick=()=>{try{localStorage.removeItem(ENGWAV_KEY);}catch(e){}settings.engMode='synth';saveSettings();engSampleStop();openSettings();};
   if($('voiceSel')){$('voiceSel').onchange=e=>{settings.voiceName=e.target.value;saveSettings();};$('voiceTry').onclick=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Box, box. Ponemos medios y salimos por delante de Ortega.');u.lang='es-ES';u.rate=1.06;const v=pickVoice();if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}};}
   setTab(ui.setTab||'drive');showOnly('settings');}
@@ -1236,7 +1244,7 @@ function teamLogo(name,c1,c2,size){
 }
 const LOGOIMG={};
 function logoImg(c){const ov=logoOvr(c.teamName||c.name),k=(c.teamName||c.name)+c.color+c.color2+(ov?'|'+ov.s+ov.e:'');let im=LOGOIMG[k];
-  if(!im){im=new Image();im.onload=()=>{TILES.forEach(v=>tileFree.push(v.c));TILES.clear();};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(carLogo(c,64).replace('class="logo" ',''));LOGOIMG[k]=im;}
+  if(!im){im=new Image();im.onload=()=>clearTiles();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(carLogo(c,64).replace('class="logo" ',''));LOGOIMG[k]=im;}
   return im.complete&&im.naturalWidth?im:null;}
 function carLogo(c,size){return teamLogo(c.teamName||c.name,c.color,c.color2,size||14);}
 
@@ -1328,7 +1336,7 @@ function beginSession(r){
   R=r;attract=false;paused=false;particles.length=0;CONF.length=0;LENS.length=0;GOUGES.length=0;HLT.clips=[];HLT.pending=[];HLT.last={};HLT.pos=null;HLT.ahead=null;ui.hlPlay=null;RB.buf.length=0;R.steerCfg={gain:settings.steerSens,rate:settings.steerRate};
   document.body.classList.remove('gridshow');Object.assign(ui,{gridShow:null,podDone:false,podBusy:false,resumeT:0,celebT:null,qFast:0,qSkip:false,qFlyT:null,qBackT:null,rv:null,qEnding:false,tele:null,resultsShown:false,endT:null,hudT:0,resT:0,msgT:0,record:loadRecord(R.tr.ti),recW0:0,pointsDone:false});
   cam.x=R.player.x;cam.y=R.player.y;cam.rot=-R.player.a-Math.PI/2;$('teleBox').innerHTML='';$('results').querySelector('.card').classList.remove('wide');
-  showOnly(null);showHud(true);$('msg').style.display='none';
+  showOnly(null);showHud(true);$('msg').style.display='none';loadStart();
 }
 /* v46: daños de la clasificación. El morro se cambia gratis antes de la carrera. Suspensión o trasera muy tocadas,
    o el alerón trasero o una rueda perdidos: piezas nuevas fuera del parque cerrado = 5 puestos de sanción. Coche destrozado: sale último.
@@ -1709,7 +1717,7 @@ addEventListener('keydown',e=>{
   if(ui.pitMenu){if(e.code==='Escape'||e.code==='KeyB')$('pitBack').click();else if(e.code==='Enter')$('pitOk').click();else{const m={Digit1:'S',Digit2:'M',Digit3:'H',Digit4:'I',Digit5:'W'}[e.code];if(m){const b=document.querySelector('#pitBody .tcard[data-pc="'+m+'"]');if(b)b.click();}}return;}
   if(e.code==='KeyP'||e.code==='Escape'){setPaused(!paused);return;}
   if(e.code==='KeyR'&&!attract&&!ui.resultsShown){restartSession();return;}
-  if(e.code==='KeyC'){camMode=camMode==='rot'?'fixed':'rot';clearTiles();settings.cam=camMode;saveSettings();flash(camMode==='rot'?'Cámara: detrás del coche':'Cámara: fija','',1);return;}
+  if(e.code==='KeyC'){const V=['tilt','top','rot'];settings.view=V[(V.indexOf(settings.view)+1)%3];applyGfx();camMode=settings.cam;saveSettings();flash('Cámara: '+({tilt:'en perspectiva',top:'desde arriba',rot:'detrás del coche'})[settings.view],'',1);if(!attract&&R)loadStart();return;}
   if(e.code==='KeyM'){muted=!muted;settings.snd=muted?0:1;saveSettings();flash(muted?'Sonido: no':'Sonido: sí','',1);return;}
   if(e.code==='KeyB'){requestBox();return;}
   if(e.code==='KeyQ'){cycleEMode();return;}
@@ -1812,7 +1820,8 @@ function setupFeedback(){const b=$('fbCopy');if(!b)return;$('fbTxt').value='';$(
     const t='Mini GP · opinión\n'+$('fbTxt').value.trim()+'\n---\n'+TRACKS[EV.track].name+' · '+(R.mode==='race'?(p.dnf?'abandono':'P'+pos):'clasificación')+' · mejor vuelta '+fmt(p.bestLap)+' · dirección '+(R.steerMode==='sim'?'simulación':'arcade')+' · ayudas '+(R.aids?'sí':'no')+' · '+(document.body.classList.contains('touch')?'móvil/táctil':'teclado')+' · '+innerWidth+'x'+innerHeight;
     const ok=()=>{$('fbHint').textContent='Copiado. Pégalo donde quieras.';};
     try{navigator.clipboard.writeText(t).then(ok,()=>{$('fbTxt').value=t;$('fbTxt').select();$('fbHint').textContent='Selecciona el texto y cópialo.';});}catch(e){$('fbTxt').value=t;$('fbTxt').select();}};}
-function clearTiles(){TILES.forEach(v=>tileFree.push(v.c));TILES.clear();}
+function tileDrop(v){if(v.c.close)v.c.close();else if(!v.busy&&tileFree.length<24)tileFree.push(v.c);}
+function clearTiles(){TILES.forEach(tileDrop);TILES.clear();STORE.clear();TL.gen++;TL.queue=null;TL.n=0;TL.ready.forEach(b=>b.close());TL.ready.clear();}
 function hazardAhead(p){ // el coche más cercano por delante que está parado/lento dentro de la pista
   const tr=R.tr,sp=tr.sp;let best=null;
   for(const o of R.cars){if(o===p||o.pit||o.finished||o.gone)continue;const v=Math.hypot(o.vx,o.vy);if(v>140&&!o.dnf)continue;if(Math.abs(o.lat)>W+KERB+12)continue;
@@ -3155,7 +3164,45 @@ function drawDecoDyn(Rv){if(!R||(R.tr.photo&&USE_PHOTO))return;const tr=R.tr,D=d
 
 // baldosas: el circuito estático se pinta una vez en lienzos de 512 px y luego solo se copian
 /* v45: resolución de las baldosas según la pantalla (antes 1,5 fijo: en el móvil, con pantalla 3x, todo se estiraba unas 2 veces) */
-let TS=1.5,TMAX=256;const TILE=256,TILES=new Map();let tileOwner=null,tileFree=[];
+let TS=2,TMAX=64;const TILE=512,TILES=new Map();let tileOwner=null,tileFree=[];
+/* v97: el suelo del circuito se prepara ENTERO antes de salir (barra de carga) y se guarda comprimido (STORE: JPEG por baldosa); conduciendo solo se
+   descomprime en segundo plano lo que viene (tileAhead). Antes se fabricaba en marcha, 15-20 baldosas por segundo: fotogramas de 30-50 ms = trompicones.
+   Se reutiliza entre clasificación y carrera. TL.atlas: miniatura de cada baldosa por si alguna no llega a tiempo. */
+const STORE=new Map(),TL={gen:0,queue:null,n:0,fly:0,dec:0,total:0,atlas:null,ready:new Map()};
+function tilePlan(tr){const set=new Map(),N=tr.N,tilt=settings.view==='tilt'&&settings.cine!==0,rot=settings.view==='rot',mz=[1,1.4,1.8][settings.mzoom==null?2:settings.mzoom]||1.8,
+    base=COMPACT?clamp(Math.min(VW,VH)/640*1.45,0.5,2.2)*0.8*mz:clamp(Math.min(VW,VH)/640*1.45,0.7,2.2),land=COMPACT&&!PORTRAIT,i0=N-220;
+  for(let q=0;q<N;q+=7){const i=(i0+q)%N;let v=0;for(let b=0;b<=60;b+=20)v=Math.max(v,Math.min(VMAX,tr.vLimS?tr.vLimS[(i-b+N)%N]:VMAX)); /* velocidad probable aquí: manda el zoom */
+    const f=Math.pow(v/VMAX,1.15),z=base*(0.98-0.36*f)*0.93*(land?0.8:1)/(tilt?1.21:1);let hw=VW/2/z+30,hh=VH/2/z+30;if(rot)hw=hh=Math.hypot(VW,VH)/2/z*0.8;
+    const lk=v*(COMPACT?0.4:0.3),cx=tr.xs[i]+tr.tx[i]*lk*0.6,cy=tr.ys[i]+tr.ty[i]*lk*0.6-(tilt?0.105*VH/z:0),ex=lk*0.4;
+    for(let ty=Math.floor((cy-hh-ex)/TILE);ty<=Math.floor((cy+hh+ex)/TILE);ty++)for(let tx=Math.floor((cx-hw-ex)/TILE);tx<=Math.floor((cx+hw+ex)/TILE);tx++){const k=tx+','+ty;if(!set.has(k))set.set(k,[tx,ty]);}}
+  return [...set.values()];}
+/* comprime en un hilo aparte (toBlob espera a que el navegador esté desocupado y, cargando, no lo está); si no se puede, toBlob */
+const ENC={w:null,cb:new Map(),n:0};
+function tileEnc(c,cb){if(ENC.w===null){ENC.w=[];try{if(typeof OffscreenCanvas!=='undefined'&&OffscreenCanvas.prototype.convertToBlob){const u=URL.createObjectURL(new Blob(['onmessage=async e=>{let b=null;try{const m=e.data.b,c=new OffscreenCanvas(m.width,m.height);c.getContext("2d").drawImage(m,0,0);m.close();b=await c.convertToBlob({type:"image/jpeg",quality:0.9});}catch(x){}postMessage({id:e.data.id,b});}'],{type:'text/javascript'}));
+    for(let k=0;k<3;k++){const w=new Worker(u);w.onmessage=e=>{const f=ENC.cb.get(e.data.id);ENC.cb.delete(e.data.id);if(f)f(e.data.b);};ENC.w.push(w);}}}catch(e){ENC.w=[];}}
+  if(!ENC.w.length){c.toBlob(cb,'image/jpeg',0.9);return;}
+  createImageBitmap(c).then(b=>{const id=++ENC.n;ENC.cb.set(id,cb);ENC.w[id%ENC.w.length].postMessage({id,b},[b]);}).catch(()=>c.toBlob(cb,'image/jpeg',0.9));}
+function tileSave(key,v){const gen=TL.gen;if(TL.n<1024){if(!TL.atlas){TL.atlas=document.createElement('canvas');TL.atlas.width=TL.atlas.height=2048;}const id=TL.n++;TL.atlas.getContext('2d').drawImage(v.c,(id%32)*64,(id>>5)*64,64,64);STORE.set(key,{id,blob:null});}else STORE.set(key,{id:-1,blob:null});
+  v.busy=true;TL.fly++;tileEnc(v.c,b=>{TL.fly--;v.busy=false;if(gen!==TL.gen)return;if(!b){STORE.delete(key);return;}const e=STORE.get(key);if(e)e.blob=b;if(TILES.get(key)===v&&TILES.size>TMAX*0.7){TILES.delete(key);tileDrop(v);}});}
+/* prepara baldosas durante 'ms' milisegundos; devuelve true al acabar */
+function tilePrep(G,tr,ms){if(!TL.queue){TL.queue=tilePlan(tr);TL.total=TL.queue.length;TL.qi=0;}
+  const t0=performance.now(),gen=TL.gen;while(TL.qi<TL.total&&performance.now()-t0<ms&&TL.fly<10){const [tx,ty]=TL.queue[TL.qi],key=tx+','+ty;if(!STORE.has(key)){tileGet(G,tr,tx,ty,true);if(gen!==TL.gen)return false;tileSave(key,TILES.get(key));}TL.qi++;}
+  return TL.qi>=TL.total&&TL.fly===0;}
+function tileDecode(key){const e=STORE.get(key);if(!e||!e.blob||e.dec||TL.ready.has(key)||TILES.has(key)||TL.dec>=8)return;e.dec=true;TL.dec++;const gen=TL.gen;
+  createImageBitmap(e.blob).then(b=>{TL.dec--;e.dec=false;if(gen!==TL.gen){b.close();return;}if(TILES.has(key)||TL.ready.has(key)){b.close();return;}TL.ready.set(key,b);}).catch(()=>{TL.dec--;e.dec=false;e.blob=null;STORE.delete(key);});}
+/* sube a la tarjeta gráfica una baldosa ya descomprimida (cuesta unos ms: como mucho una por fotograma, con 1-2 s de antelación) */
+function tileUp(key){const b=TL.ready.get(key);if(!b)return null;TL.ready.delete(key);const n=Math.round(TILE*TS),c=tileFree.pop()||document.createElement('canvas');if(c.width!==n){c.width=c.height=n;}const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.drawImage(b,0,0,n,n); /* el lienzo reutilizado conserva la transformación de la baldosa anterior */b.close();TILES.set(key,{c,used:performance.now()});tileTrim();return c;}
+function tileTrim(){while(TILES.size>TMAX){let ok=null,ou=1e18;for(const [k,v] of TILES)if(!v.busy&&v.used<ou){ou=v.used;ok=k;}if(ok==null)return;const v=TILES.get(ok);TILES.delete(ok);tileDrop(v);}}
+/* pantalla de carga: para la sesión hasta tener el circuito listo (como mucho 25 s; lo que falte se hace sobre la marcha) */
+function loadStart(){if(!R||attract)return;ui.load={t0:performance.now()};TL.queue=null; /* se vuelve a planear; lo ya preparado se aprovecha */let el=$('loadScr');if(!el){el=document.createElement('div');el.id='loadScr';el.style.cssText='position:fixed;inset:0;z-index:60;background:#0c0d10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;font-family:system-ui,sans-serif';document.body.appendChild(el);}
+  el.innerHTML='<div style="opacity:.9">'+trackSvg(R.tr.ti,260,170)+'</div><div style="font-size:22px;font-weight:800">'+esc(R.tr.name)+'</div><div style="width:min(320px,70vw);height:4px;background:#2a2d34"><div id="loadBar" style="height:100%;width:0;background:var(--acc,#e10600)"></div></div><div style="font-size:13px;opacity:.6">Preparando el circuito</div>';el.style.display='flex';}
+function loadStep(){const L=ui.load,el=performance.now()-L.t0,tr=R.tr,G=gfxFor(tr);tileOwn(tr);texSet(tr);b3On(tr);
+  const wait=el<6000&&(C3.st===1||Object.keys(PATR).length<Object.keys(REALTEX).length);if(!wait||TL.queue){if(tilePrep(G,tr,28)||el>25000){ui.load=null;$('loadScr').style.display='none';return;}}
+  const b=$('loadBar');if(b)b.style.width=Math.round(100*(TL.total?TL.qi/TL.total:0))+'%';}
+function tileOwn(tr){const k=tr.ti+(attract&&ui.prep==null?'a':'')+(settings.tod||'day');if(tileOwner!==k){clearTiles();tileOwner=k;tileFree=[];const tch=document.body.classList.contains('touch');TMAX=tch?28:70;TS=gfxQ()==='lo'?1.5:gfxQ()==='hi'?2:1.75;}}
+/* en la pantalla de estrategia (antes de salir) ya se va preparando el circuito, sin dibujar la carrera de fondo */
+function prepIdle(){if(!EV||R&&!attract||$('prerace').classList.contains('hidden')){ui.prep=null;return false;}if(ui.prep!==EV.track){ui.prep=EV.track;}
+  const tr=buildTrack(EV.track),G=gfxFor(tr);tileOwn(tr);texSet(tr);b3On(tr);ui.prepT=(ui.prepT||0)+1;if(C3.st!==1&&Object.keys(PATR).length>=Object.keys(REALTEX).length)tilePrep(G,tr,16);return true;}
 /* v66: medidor de rendimiento (Ajustes → Imagen): qué se ha preparado en cada fotograma */
 const PERF={f:{tiles:0,tileMs:0,spr:0,sprMs:0,sim:0,ren:0},hist:[],spikes:0,worst:null,t0:0,fps:60,lastDt:0.016};
 /* ---------- v69: circuito en 3D horneado ----------
@@ -3249,7 +3296,7 @@ B3.ground.position.set(cx,0,cz);B3.ground.scale.set(TILE,TILE,1);
     P.set(x,hh,y);Q.setFromAxisAngle(UP,s*40);const k=kind==='con'?r*0.95:kind==='pine'?r*1.35:r*1.18;S.set(k,kind==='con'?k*1.25:k,k);M.compose(P,Q,S);m.setMatrixAt(n[kind],M);
     if(kind==='dec')C.setHSL(0.2+((s*7.3)%1)*0.09,0.32+((s*3.1)%1)*0.2,0.17+((s*5.7)%1)*0.1);else if(kind==='con')C.setHSL(0.33+((s*3.7)%1)*0.05,0.3,0.13+((s*2.3)%1)*0.06);else C.setHSL(0.23,0.3,0.2+((s*4.1)%1)*0.06);
     m.setColorAt(n[kind],C);n[kind]++;if(B3.trunk&&nt<B3.trunk.instanceMatrix.count){const tw=Math.max(1.6,r*(kind==='pine'?0.1:0.13)),th0=hh-(kind==='con'?r*1.6:kind==='pine'?r*0.3:r*0.6);if(th0>2){P.set(x,0,y);Q.identity();S.set(tw,th0,tw);M.compose(P,Q,S);B3.trunk.setMatrixAt(nt++,M);}}};
-  const F=forestFor(tr),bx0=x0-B3M,by0=y0-B3M,bx1=x0+TILE+B3M,by1=y0+TILE+B3M;
+  const B3M=(settings.tod==='sunset'||settings.tod==='dusk')?300:140;const F=forestFor(tr),bx0=x0-B3M,by0=y0-B3M,bx1=x0+TILE+B3M,by1=y0+TILE+B3M;
   for(let yy=Math.floor(by0/TILE);yy<=Math.floor(by1/TILE);yy++)for(let xx=Math.floor(bx0/TILE);xx<=Math.floor(bx1/TILE);xx++){const a=F.bk.get(xx+','+yy);if(a)for(const t of a)if(t.x>bx0&&t.x<bx1&&t.y>by0&&t.y<by1){const sd=((t.x*0.0137+t.y*0.0071)%1+1)%1,kd=th&&th.trees?treeKind(Object.assign({},th,{dens:1}),{s:sd,x:t.x})||'dec':'dec';put(kd==='palm'?'pine':kd,t.x,t.y,t.r,(t.v+1)*0.137+t.x*0.0001,1);}}
   for(const t of tr.trees){if(t.x<bx0||t.x>bx1||t.y<by0||t.y>by1)continue;const kd=treeKind(th,t);if(!kd)continue;put(kd==='palm'?'pine':kd,t.x,t.y,t.r*1.1,t.s,1.15);
     if(th&&th.dens>1&&((t.s*31.7)%1)<th.dens-1)put(kd==='palm'?'pine':kd,t.x+28*Math.cos(t.s*40),t.y+28*Math.sin(t.s*40),t.r*0.95,(t.s*3.3)%1,1.1);}
@@ -3266,28 +3313,26 @@ function tileGet(G,tr,tx,ty,force){
   const key=tx+','+ty;let t=TILES.get(key);
   if(t){t.used=performance.now();return t.c;}
   if(!force)return null;
+  {const u=tileUp(key);if(u)return u;}
+  {const e=STORE.get(key);if(e&&force!==2&&e.id>=0){tileDecode(key);return {atlas:e.id};}}
   const tP0=performance.now();const c=tileFree.pop()||document.createElement('canvas');c.width=c.height=TILE*TS;const g=c.getContext('2d');
   g.setTransform(TS,0,0,TS,0,0);g.translate(-tx*TILE,-ty*TILE);
-  const b3=b3On(tr);B3.skip=b3;
+  const b3=(!attract||ui.prep!=null)&&b3On(tr);B3.skip=b3;
   try{drawStatic(g,G,tr,tx*TILE-2,ty*TILE-2,(tx+1)*TILE+2,(ty+1)*TILE+2);
   drawBoards(g,G,tr,tx*TILE-60,ty*TILE-60,(tx+1)*TILE+60,(ty+1)*TILE+60);}finally{B3.skip=false;}
   if(b3)try{b3Bake(G,tr,tx,ty,c);}catch(e){console.warn('3D horneado:',e);B3.st=-1;}
   TILES.set(key,{c,used:performance.now()});PERF.f.tiles++;PERF.f.tileMs+=performance.now()-tP0;
-  if(TILES.size>TMAX){let ok=null,ou=1e18;for(const [k,v] of TILES)if(v.used<ou){ou=v.used;ok=k;}const v=TILES.get(ok);TILES.delete(ok);tileFree.push(v.c);}
+  tileTrim();
   return c;
 }
 function drawTrack(G,tr,Rv){
-  if(tileOwner!==R){TILES.forEach(v=>tileFree.push(v.c));TILES.clear();tileOwner=R;
-    TS=1.5;TMAX=256;tileFree=[];}
-  {const mob=document.body.classList.contains('touch'),want=clamp(Math.round(cam.z*(1+(FX.on?0.3*FX.g:0))*DPR*1.1*4)/4,1.5,mob?2.5:3); /* sube la resolución si la pantalla la pide (no baja con el zoom por velocidad) */
-   if(want>TS+0.2){TS=want;TMAX=clamp(Math.floor(256*(1.5/TS)*(1.5/TS)),72,256);TILES.clear();tileFree=[];}}
+  tileOwn(tr);
   const rot=camMode==='rot',hw=(rot?Math.hypot(VW,VH)/2:VW/2)/cam.z+8,hh=(rot?Math.hypot(VW,VH)/2:VH/2)/cam.z+8;
   const tx0=Math.floor((cam.x-hw)/TILE),tx1=Math.floor((cam.x+hw)/TILE),ty0=Math.floor((cam.y-hh)/TILE),ty1=Math.floor((cam.y+hh)/TILE);
-  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const c=tileGet(G,tr,tx,ty,true);ctx.drawImage(c,tx*TILE,ty*TILE,TILE+0.5,TILE+0.5);}
-  // precarga: una baldosa por fotograma en el sentido de la marcha
-  const p=R.player,LA=PERF.f.tiles||PERF.lastDt>0.024?0:(PERF.pre=(PERF.pre||0)+1)%2?2.0:1.0,ax=cam.x+p.vx*LA,ay=cam.y+p.vy*LA; /* v66: precarga a 1 y 2 s, nunca dos baldosas en el mismo fotograma */
-  if(LA){const px0=Math.floor((ax-hw)/TILE),px1=Math.floor((ax+hw)/TILE),py0=Math.floor((ay-hh)/TILE),py1=Math.floor((ay+hh)/TILE);
-  outer:for(let ty=py0;ty<=py1;ty++)for(let tx=px0;tx<=px1;tx++)if(!TILES.has(tx+','+ty)){tileGet(G,tr,tx,ty,true);break outer;}}
+  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const c=tileGet(G,tr,tx,ty,true);if(c.atlas!=null){PERF.late=(PERF.late||0)+1;ctx.drawImage(TL.atlas,(c.atlas%32)*64+0.5,(c.atlas>>5)*64+0.5,63,63,tx*TILE,ty*TILE,TILE+0.5,TILE+0.5);}else ctx.drawImage(c,tx*TILE,ty*TILE,TILE+0.5,TILE+0.5);}
+  /* v97: descomprime en segundo plano lo que se verá en los próximos 2,5 s siguiendo la pista; solo fabrica (una por fotograma) lo que no se preparó antes */
+  {const p=R.player,v=Math.hypot(p.vx,p.vy),N=tr.N,hw2=hw*1.15,hh2=hh*1.15;PERF.pre=((PERF.pre||0)+1)%5;const la=v*(0.5+0.5*PERF.pre),j=((p.idx+Math.round(la/tr.sp))%N+N)%N,ax=(p.pit?cam.x:tr.xs[j]+(cam.x-p.x)),ay=(p.pit?cam.y:tr.ys[j]+(cam.y-p.y));if(TL.ready.size){const k=TL.ready.keys().next().value;tileUp(k);}let mk=!PERF.f.tiles&&PERF.lastDt<0.022;
+   for(let ty=Math.floor((ay-hh2)/TILE);ty<=Math.floor((ay+hh2)/TILE);ty++)for(let tx=Math.floor((ax-hw2)/TILE);tx<=Math.floor((ax+hw2)/TILE);tx++){const k=tx+','+ty,t=TILES.get(k);if(t){t.used=performance.now();continue;}if(STORE.has(k))tileDecode(k);else if(mk){mk=false;tileGet(G,tr,tx,ty,true);}}}
   drawWet(G,tr,Rv);
   if(R.evo&&R.evo.rubber>0.05){const a=Math.min(0.32,0.05+0.27*R.evo.rubber)*(1-Math.min(1,(R.meanWet||0)*3));if(a>0.01){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(18,16,16,'+a.toFixed(3)+')';ctx.lineWidth=4.2;
     for(const c of G.chunks)if(c.rub&&c.x1>cam.x-Rv&&c.x0<cam.x+Rv&&c.y1>cam.y-Rv&&c.y0<cam.y+Rv)ctx.stroke(c.rub);ctx.restore();}}
@@ -3400,7 +3445,7 @@ const TILTG=0.42;
 const FX={st:0,g:0,on:false};
 function fxWant(){return settings.cine!==0&&FX.st!==-1&&!attract&&!!R;}
 function fxTiltWant(){return fxWant()&&settings.tilt!==0&&camMode!=='rot';} /* v86: solo con la cámara fija (los volúmenes se hornean vistos desde el sur) */
-function b3Obl(){return settings.cine!==0&&settings.tilt!==0&&camMode!=='rot'&&FX.st!==-1;}
+function b3Obl(){return settings.tilt!==0&&camMode!=='rot'&&settings.cine!==0;}
 /* pantalla (px CSS) ← lienzo de origen (px CSS) con la inclinación actual */
 function fxMap(x,y){const g=FX.on?FX.g:0;if(g<=0)return [x,y];const yp=y/VH,v=yp/((1+g)-g*yp);return [VW/2+(x-VW/2)*(1+g*v),v*VH];}
 function fxInit(){if(FX.st)return FX.st>0;FX.st=-1;
@@ -3466,7 +3511,7 @@ function fxApply(fcx,fcy,dt){if(!FX.on)return;const F=FX,gl=F.gl;const t0=perfor
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.drawImage(F.cv,0,0);ctx.restore();
   const ms=performance.now()-t0;PERF.f.fx=(PERF.f.fx||0)+ms;
   /* v86: si en este equipo la pasada cuesta mucho (la copia del lienzo a la tarjeta gráfica puede ser lenta), se apaga sola en esta sesión */
-  F.avg=F.avg==null?ms:F.avg+(ms-F.avg)*0.03;F.n=(F.n||0)+1;if(F.n>120&&F.avg>7){FX.st=-1;FX.on=false;FX.g=0;clearTiles();flash('Imagen cinematográfica desactivada','Tu equipo va justo con ella: se puede volver a probar en Ajustes → Imagen',3);}}
+  F.avg=F.avg==null?ms:F.avg+(ms-F.avg)*0.03;F.n=(F.n||0)+1;if(F.n>120&&F.avg>7){FX.st=-1;FX.on=false;FX.g=0;}}
 function render(dt){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   if(!R){ctx.fillStyle='#1d3b1b';ctx.fillRect(0,0,VW,VH);return;}
@@ -4518,6 +4563,9 @@ function drawPodPerson(g,x,y,S,c,t,k){const col=/^#[0-9a-f]{6}$/i.test(c.color)?
   g.restore();}
 function frameInner(now){
   perfFrame(now);try{dynRes((now-last)/1000);}catch(e){}const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(R&&ui.load){loadStep();return;}
+  if(prepIdle()){audioUpdate();return;}
+  if(R&&!attract&&!ui.load&&R.player.pit==='service'&&R.liveQ&&TL.queue&&TL.qi<TL.total)tilePrep(gfxFor(R.tr),R.tr,10);
   if(R&&ui.replay){replayFrame(dt);render(dt);audioUpdate();return;}
   if(R&&!paused&&ui.gridShow){gridShowStep(dt);render(dt);drawGridShow();audioUpdate();return;}
   if(R&&!paused&&ui.resumeT>0){ui.resumeT-=dt;updateCam(0);render(0);drawResumeCd();audioUpdate();return;}
