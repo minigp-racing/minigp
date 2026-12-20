@@ -353,6 +353,7 @@ details.fold .two{padding-bottom:12px}
 .tabs{display:flex;gap:0;margin:16px 0 4px;border-bottom:1px solid var(--line)}
 .tabs button{background:transparent;border:0;color:var(--mute);font-size:14px;font-weight:700;padding:10px 16px;cursor:pointer;box-shadow:none;font-family:inherit}
 .tabs button.on{color:#fff;box-shadow:inset 0 -3px 0 var(--acc)}
+.rtab span.ok,.hint span.ok{color:#2ee66b;font-weight:700}.rtab span.ko,.hint span.ko{color:#ff8a7a;font-weight:700}
 #settings .sec.off{display:none}
 #quickBody{max-width:920px;margin:0 auto}#settings>.card>*{max-width:920px}#quickBody .two{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}#quickBody .wide2{grid-column:1/-1!important}
 .portrait .hero{grid-template-columns:minmax(0,1fr)}.portrait .heroTrk{justify-self:center}.portrait .heroInfo{min-width:0}.portrait .hero .tsel{width:100%;max-width:100%}.portrait .stp .val{min-width:90px}
@@ -562,7 +563,7 @@ body.gridshow #hud,body.gridshow .tb{visibility:hidden}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v97</div>
+  <div id="verTag">v98</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
@@ -3823,14 +3824,40 @@ function recLine(ti){const e=recOf(ti),b=[];
   if(e.dry)b.push('Seco <b>'+fmt(e.dry.t)+'</b>'+(e.bot_dry?' <small>('+fmtGap(e.dry.t-e.bot_dry.t)+' vs bots)</small>':''));
   if(e.wet)b.push('Mojado <b>'+fmt(e.wet.t)+'</b>'+(e.bot_wet?' <small>('+fmtGap(e.wet.t-e.bot_wet.t)+' vs bots)</small>':''));
   return '<div class="recline"><span class="fl">Tu récord</span>'+(b.length?b.join(' · '):'<small>Aún no tienes vuelta en este circuito</small>')+'</div>';}
+/* v98: historial de carreras (para ajustar la dificultad con datos reales). Cada carrera guarda tu ritmo frente al de los bots: mediana de tus vueltas
+   (sin la 1.ª ni las de boxes) frente a la del 3.er bot más rápido (la misma referencia que la dificultad adaptativa), circuito, clima, dificultad y puestos.
+   Se guarda en este dispositivo (minigp11_log, últimas 300) y se exporta como archivo para juntar móvil y PC. */
+const LOGK='minigp11_log';
+function raceLog(){try{return JSON.parse(localStorage.getItem(LOGK)||'[]')||[];}catch(e){return [];}}
+function raceLogSave(){if(!R||R.mode!=='race'||!EV||EV.logDone||R.autopilot)return;const p=R.player;if(!p||p.retired&&!(p.lapTimes||[]).length)return;EV.logDone=true;
+  const med=a=>{a=a.filter(x=>x>0&&isFinite(x)).sort((x,y)=>x-y);return a.length?a[a.length>>1]:null;};
+  const clean=c=>{const L=(c.lapTimes||[]).slice(1),m=med(L);return m?L.filter(x=>x<m*1.12):[];}; /* fuera la 1.ª vuelta y las de boxes, safety car o trompos */
+  const bots=R.cars.filter(c=>c!==p&&!c.isPlayer),bm=bots.map(c=>med(clean(c))).filter(Boolean).sort((a,b)=>a-b),pm=med(clean(p)),bb=Math.min(...bots.map(c=>c.bestLap||1e9));
+  const lw=(c=>{const a=c.lapW||[];return a.length?a.reduce((x,y)=>x+y,0)/a.length:(R.meanWet||0);})(p),pos=R.standings.indexOf(p)+1,g0=p.posLap&&p.posLap[0]?p.posLap[0]:null;
+  const win=R.standings[0],gap=!p.dnf&&p.finishTime&&win&&win.finishTime&&p!==win?+(p.finishTime-win.finishTime).toFixed(1):null,r3=x=>x==null||!isFinite(x)?null:+x.toFixed(3);
+  const e={d:new Date().toISOString().slice(0,16),ver:($('verTag')||{}).textContent||'',dev:document.body.classList.contains('touch')?'móvil':'pc',tr:R.tr.name,laps:EV.laps,cars:R.cars.length,
+    diff:EV.diff,adapt:r3(settings.adapt||0),adaptW:r3(settings.adaptW||0),wx:EV.weather,wet:+lw.toFixed(2),champ:!!EV.champ,aids:!!EV.aids,steer:EV.steer,
+    grid:g0,pos,dnf:p.dnf?(p.dnfReason||'Abandono'):null,gap,sc:R.scCount||0,pen:p.pen||0,
+    myBest:r3(p.bestLap),myMed:r3(pm),botBest:r3(bb<1e9?bb:null),bot1:r3(bm[0]),bot3:r3(bm[2]),botMed:r3(bm[bm.length>>1]),
+    pace:pm&&bm[2]?+((pm/bm[2]-1)*100).toFixed(2):null,rank:pm?1+bm.filter(x=>x<pm).length:null};
+  const L=raceLog();L.push(e);while(L.length>300)L.shift();try{localStorage.setItem(LOGK,JSON.stringify(L));}catch(x){}}
+function raceLogExport(){const L=raceLog(),dev=document.body.classList.contains('touch')?'movil':'pc',fn='MiniGP_historial_'+dev+'_'+new Date().toISOString().slice(0,10)+'.json',b=new Blob([JSON.stringify(L,null,1)],{type:'application/json'});
+  try{const f=new File([b],fn,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Historial de Mini GP'}).catch(()=>{});return;}}catch(e){}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}
+function historyHtml(){const L=raceLog().slice().reverse();if(!L.length)return '<p>Aún no hay carreras guardadas. A partir de ahora, cada carrera que acabes (o abandones) aparecerá aquí.</p>';
+  const pc=x=>x==null?'—':'<span class="'+(x<=0?'ok':'ko')+'">'+(x>0?'+':'')+x.toFixed(1).replace('.',',')+' %</span>',avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const dry=L.filter(e=>e.pace!=null&&e.wet<0.1).map(e=>e.pace),wet=L.filter(e=>e.pace!=null&&e.wet>=0.1).map(e=>e.pace),fin=L.filter(e=>!e.dnf).map(e=>e.pos);
+  const ad=avg(dry),aw=avg(wet),af=avg(fin),sum='<div class="hint" style="margin:6px 0 10px">'+L.length+(L.length===1?' carrera':' carreras')+' · tu ritmo frente al 3.er bot más rápido: '+(ad!=null?'seco '+pc(ad):'')+(aw!=null?' · mojado '+pc(aw):'')+(af!=null?' · llegada media '+af.toFixed(1).replace('.',',')+'.º':'')+'<br><small>En verde, más rápido que los bots buenos; en rojo, más lento.</small></div>';
+  return sum+'<div class="rtwrap"><table class="rtab"><thead><tr><th>Carrera</th><th>Puesto</th><th>Tu ritmo</th></tr></thead><tbody>'+
+    L.slice(0,40).map(e=>'<tr><td><b>'+esc(e.tr)+'</b><small>'+(e.wet>=0.3?'Mojado':e.wet>=0.1?'Húmedo':'Seco')+' · '+(DIFF_TXT[e.diff]||e.diff)+' · '+e.d.slice(8,10)+'/'+e.d.slice(5,7)+' · '+e.dev+'</small></td><td>'+(e.grid||'?')+' → '+(e.dnf?'<span class="ko">'+esc(e.dnf)+'</span>':e.pos+'.º')+'</td><td>'+pc(e.pace)+'</td></tr>').join('')+'</tbody></table></div>';}
 function openRecords(){const all=recsAll(),cell=(r,bot)=>r?'<b>'+fmt(r.t)+'</b>'+(r.date?'<small>'+r.date.split('-').reverse().join('/')+(r.diff&&!bot?' · '+(DIFF_TXT[r.diff]||''):'')+'</small>':''):'<span class="nil">—</span>';
   const botc=(r,me)=>r?'<b>'+fmt(r.t)+'</b>'+(me?'<small class="'+(me.t<=r.t?'ok':'ko')+'">'+fmtGap(me.t-r.t)+'</small>':'')+'<small>'+esc(r.name)+' · '+(DIFF_TXT[r.diff]||'')+'</small>':'<span class="nil">—</span>';
   const rows=TRACKS.map((t,i)=>({t,i,e:all[t.name]})).filter(x=>x.e&&(x.e.dry||x.e.wet||x.e.bot_dry||x.e.bot_wet));
-  $('recBody').innerHTML='<h2>Mis récords</h2><p class="sub">Tu mejor vuelta en cada circuito y la del bot más rápido en tu última carrera allí. Las vueltas con aviso por límites de pista no cuentan. Se guardan en este navegador.</p>'+
+  const tab=ui.recTab||'rec';$('recBody').innerHTML='<h2>Mis récords</h2><div class="tabs" id="recTabs" style="margin-bottom:8px"><button data-t="rec" class="'+(tab==='rec'?'on':'')+'">Récords</button><button data-t="hist" class="'+(tab==='hist'?'on':'')+'">Historial</button></div>'+(tab==='hist'?historyHtml()+'<div class="row2"><button class="btn2" id="recExp">Exportar historial</button></div><p class="sub" style="margin-top:6px">Se guarda en este dispositivo. Para juntar el del móvil y el del PC, exporta cada uno y pásame los archivos.</p><button class="go" id="recBack">Volver</button>':'<p class="sub" style="display:none"><p class="sub">Tu mejor vuelta en cada circuito y la del bot más rápido en tu última carrera allí. Las vueltas con aviso por límites de pista no cuentan. Se guardan en este navegador.</p>'+
     (rows.length?'<div class="rtwrap"><table class="rtab"><thead><tr><th>Circuito</th><th>Seco</th><th>Mejor bot</th><th>Mojado</th><th>Mejor bot</th></tr></thead><tbody>'+
      rows.map(x=>'<tr><td>'+esc(x.t.name)+'</td><td>'+cell(x.e.dry)+'</td><td>'+botc(x.e.bot_dry,x.e.dry)+'</td><td>'+cell(x.e.wet)+'</td><td>'+botc(x.e.bot_wet,x.e.wet)+'</td></tr>').join('')+'</tbody></table></div>'
-     :'<p>Aún no hay vueltas. Corre una carrera y aparecerán aquí.</p>')+'<button class="go" id="recBack">Volver</button>';
-  $('recBack').onclick=openMenu;showOnly('records');}
+     :'<p>Aún no hay vueltas. Corre una carrera y aparecerán aquí.</p>')+'<button class="go" id="recBack">Volver</button>')+'';
+  $('recBack').onclick=openMenu;if($('recExp'))$('recExp').onclick=raceLogExport;document.querySelectorAll('#recTabs button').forEach(b=>b.onclick=()=>{ui.recTab=b.dataset.t;openRecords();});showOnly('records');}
 
 function startAttract(){
   const ti=Math.floor(Math.random()*TRACKS.length),est=simEstimate(ti,1,'sim');
@@ -6883,7 +6910,7 @@ function showPodiumPhoto(){let o=$('podPhoto');if(!o){o=document.createElement('
   $('ppClose').onclick=()=>{o.style.display='none';};
   $('ppShare').onclick=()=>{cvp.toBlob(b=>{try{const f=new File([b],fn,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Mini GP',text:'Mi carrera en '+R.tr.name}).catch(()=>{});else $('ppDl').click();}catch(e){$('ppDl').click();}},'image/png');};}
 function showRaceResults(){
-  finishAll();adaptLearn();try{recBots();}catch(e){}
+  finishAll();try{raceLogSave();}catch(e){console.warn(e);}adaptLearn();try{recBots();}catch(e){}
   try{$('board').innerHTML=boardHtml();}catch(e){} /* v46: el tablero de la izquierda pasa a mostrar la clasificación final */
   ui.resultsShown=true;
   applyChampResult();
