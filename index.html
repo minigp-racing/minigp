@@ -562,7 +562,7 @@ body.gridshow #hud,body.gridshow .tb{visibility:hidden}
 <div class="tb sm" data-k="pause" style="left:16px;bottom:104px">II</div>
 
 <div id="menu" class="overlay home">
-  <div id="verTag">v95</div>
+  <div id="verTag">v96</div>
   <div class="card">
     <div class="mtop"><div class="brand"><div class="flag"></div><h1>MINI <span>GP</span></h1></div>
       <div class="micons"><button class="mico" id="bSettings" title="Ajustes" aria-label="Ajustes"></button><button class="mico" id="bFull" title="Pantalla completa" aria-label="Pantalla completa"></button><button class="mico" id="bHelp" title="Cómo se juega" aria-label="Cómo se juega"></button></div></div>
@@ -653,7 +653,7 @@ function gripLat(c,v,R){ // aceleración lateral máxima (px/s²)
   const wf=0.75+0.5*(c.wing==null?0.5:c.wing),S=SURF[c.surf];
   const cf=c.cf||{aero:1,mech:1};
   const aero=AERO*cf.aero*wf*Math.min(1.2,(v/VMAX)*(v/VMAX))*(paved(c.surf)?1:0.3)/(1+0.14*c.fuel/TANK);
-  return G*(MECH*cf.mech*S.grip*trackGrip(R,c)+aero*(1-0.55*(c.dFloor||0)))*tyreGrip(c)*(1-0.15*c.dWing)*(1-0.12*c.dSusp)*(c.punct&&c.wheelOff==null?0.55:1)*(c.ooc>R.t?0.5:1)*(c.wrecked&&!c.cleared?0.12:1)*debrisGrip(R,c)*(WGRIP&&c.isPlayer&&!c.bot&&paved(c.surf)?1-WGRIP*Math.min(1,(c.wet||0)*1.6):1); /* v65: el agua en el asfalto también resta agarre (solo jugador; los bots ya tienen su ritmo de mojado medido) */
+  return G*(MECH*cf.mech*surfG(R,c)*trackGrip(R,c)*(c.tdirt&&paved(c.surf)?1-TDIRTK*c.tdirt:1)+aero*(1-0.55*(c.dFloor||0)))*tyreGrip(c)*(1-0.15*c.dWing)*(1-0.12*c.dSusp)*(c.punct&&c.wheelOff==null?0.55:1)*(c.ooc>R.t?0.5:1)*(c.wrecked&&!c.cleared?0.12:1)*debrisGrip(R,c)*(WGRIP&&c.isPlayer&&!c.bot&&paved(c.surf)?1-WGRIP*Math.min(1,(c.wet||0)*1.6):1); /* v65: el agua en el asfalto también resta agarre (solo jugador; los bots ya tienen su ritmo de mojado medido) */
 }
 // v45: temperatura (c.bT, °C) y desgaste (c.bW, 0-1) de los frenos de carbono.
 // Fríos (<250 °C) muerden menos; muy calientes (>950 °C) pierden eficacia; gastados, algo menos de frenada.
@@ -946,7 +946,9 @@ let HITE=0.22,SLICKW=0.45,SLK=0.3,SLKW=0.13,WGRIP=0,WLOCK=0.67,WSLIDE=0.08, /* v
 /* v95: agua en la pista más realista. Se moja según lo fuerte que llueva (chaparrón: ~1 min para empaparse; llovizna, varios) y se seca según
    el aire y el sol (sol y calor: ~9 min hasta seca del todo; nublado y fresco o de noche, 20-30 min). Antes: 40 s para mojarse con cualquier lluvia
    y ~6 min para secarse siempre igual. La trazada se sigue secando antes por el paso de los coches (R.dry). */
-let TITLE=null,TITLEP=0.004,WSPLIT=420,SLD=1,SLW=0.55,SLCOOL=0.1,WETK0=0.008,WETKR=0.03,DRYK0=0.0012,DRYKA=0.00011,DRYKS=0.0028;
+let TDIRTK=0.1,TDIRTL=900,GRASSW=0.5,BEACH=1,BEACHP=0.08,BEACHD=30,BEACHV=14,BEACHDR=0.45,BEACHR=0.3,TITLE=null,TITLEP=0.004,WSPLIT=420,SLD=1,SLW=0.55,SLCOOL=0.1,WETK0=0.008,WETKR=0.03,DRYK0=0.0012,DRYKA=0.00011,DRYKS=0.0028;
+/* v96: agarre de la superficie fuera del asfalto. La hierba mojada es casi hielo (con charcos ~la mitad del agarre); la grava apenas cambia */
+function surfG(R,c){const S=SURF[c.surf];if(paved(c.surf))return S.grip;const w=R&&R.water&&c.idx!=null?Math.min(1,(R.water[c.idx]||0)*1.4):0;return S.grip*(c.surf==='grass'?1-GRASSW*w:1-0.12*w);}
 function wetK(r){return WETK0+WETKR*Math.min(1,r);}
 function dryK(R){const T=R.temps;if(!T)return DRYK;return DRYK0+DRYKA*Math.max(0,T.air-8)+DRYKS*T.sun*(1-(T.cloud==null?0.3:T.cloud));}
 function wxPlan(R){const Wt=R.weather;if(R.wxP&&Math.abs(R.wxP.t-Wt.t)<4)return R.wxP;
@@ -976,6 +978,21 @@ function compoundFor(R,c,k){if(!R.weather||R.weather.type==='dry')return k;
   const laps=Math.max(1,lapsLeft(R,c)-1);let best=k,bc=1e9;
   for(const nc of [COMPOUNDS[k].wet?chooseCompound(laps,R.est,0.5):k,'I','W']){const v=wxStint(R,c,nc,0,0,laps);if(v<bc-0.01){bc=v;best=nc;}}
   return best;}
+/* v96: goma en la clasificación en directo. Antes solo miraban el agua del momento al salir del garaje (umbrales 0,2 y 0,62) y no volvían a entrar:
+   si empezaba a llover se quedaban todos con lisos a 180 s por vuelta. Ahora usan la previsión (wxPlan) y las pérdidas medidas (WXT) para la vuelta
+   de salida y la rápida. qLoss = pérdida por vuelta prevista con esa goma, saliendo dentro de 'from' segundos. */
+function qLine(R){const P=wxPlan(R);if(P.lf==null){let a=0,m=0;for(let i=0;i<R.tr.N;i+=4){const w=R.water[i];m+=w;a+=w*(1-0.85*R.dry[i]);}P.lf=m>0?clamp(a/m,0.2,1):1;}return P.lf;} /* la trazada se seca antes que la media */
+/* en una vuelta rápida con gomas a punto los lisos aguantan mejor la humedad que en carrera: tabla medida con un bot solo (v95, wxpace2.js). En carrera la tabla WXT da el mismo resultado (20 carreras A/B), no se toca */
+const QDAMP=[0,0.06,0.13,0.45,0.55,0.65];function qTab(comp,w){if(COMPOUNDS[comp].wet)return wxTab(comp,w);const x=clamp(w,0,1)*5,i=Math.min(4,Math.floor(x));return QDAMP[i]+(QDAMP[i+1]-QDAMP[i])*(x-i);}
+function qLoss(R,comp,from){const P=wxPlan(R),b=wxBase(R),lf=qLine(R);let m=0;for(let i=0;i<4;i++)m+=qTab(comp,wxAt(P,from+b*(0.95+0.4*i))*lf)/4;return m;}
+function qComp(R,from){if(!R.weather||R.weather.type==='dry')return 'S';let best='S',bc=1e9;for(const nc of ['S','I','W']){const v=qLoss(R,nc,from);if(v<bc-0.005){bc=v;best=nc;}}return best;}
+/* bot en pista con la goma equivocada: entra a cambiarla si le da tiempo a otra vuelta rápida y puede mejorar su tiempo; si no puede, se queda en el garaje */
+function qTyreCheck(R,c){const L=R.liveQ,b=wxBase(R);if(!c.bot||c.pit||c.pitReq||c.dnf||c.qDone||L.flag||!R.weather||R.weather.type==='dry')return;
+  const toBox=(1-c.idx/R.tr.N)*b*1.2+25,nc=qComp(R,toBox);if(nc===c.compound)return;
+  const now=qTab(c.compound,c.wetFelt!=null?Math.max(c.wetFelt,(R.meanWet||0)*0.6):R.meanWet||0),stay=Math.max(now,qLoss(R,c.compound,0)),go=qLoss(R,nc,toBox);if(stay-go<0.1)return;
+  const better=!c.bestLap||b*0.95*(1+go)<c.bestLap,time=L.T-L.t>toBox+b*(1+go)*1.1;
+  if(!better&&!(stay>0.3))return;if(better&&!time)return;
+  c.pitReq=true;c.qFly=false;c.qRuns=(c.qRuns||[]).slice(0,c.qRun+1);if(better)c.qRuns.push(0);}
 /* decisión de parar por el tiempo: compara seguir con la goma actual hasta el final contra parar al final de esta vuelta */
 function wxDecide(R,c){const laps=lapsLeft(R,c)-1;if(laps<1)return null;const base=wxBase(R),off=(1-c.idx/R.tr.N)*base;
   const stay=wxStint(R,c,c.compound,c.wear,off,laps);let best=null,bc=1e9;
@@ -1369,7 +1386,7 @@ function botControl(R,c,dt){
     if(BOTFF>0&&tr.kRs&&Math.abs(vf)>V_DYN){const v=Math.abs(vf),p0=c.idx+Math.round(v*BOTFFT/tr.sp);let ks=0;for(let j=0;j<5;j++)ks+=tr.kRs[(p0+j)%N];ks/=5;
       const mu=gripLat(c,v,R),a=v*v*ks*0.5,h=0.97,af=Math.atanh(clamp(a/(mu*0.45),-h,h))/CS,ar=Math.atanh(clamp(a/(mu*0.55),-h,h))/CS;dd+=BOTFF*(af-ar);}
     c.steer=clamp(dd/delMax(c,Math.abs(vf),R),-1,1);}
-  if(R.t>2&&Math.abs(vf)<20&&c.fuel>0){c.stuckT+=dt;if(c.stuckT>1.2){c.stuckT=0;c.recover=1.0;c.recSteer=Math.sign(diff)||1;c.recN=(c.recN||0)+1;
+  if(R.t>2&&Math.abs(vf)<20&&c.fuel>0&&!(BEACH&&c.beachP&&R.damage&&R.mode==='race'&&c.surf==='gravel'&&Math.abs(c.lat)-(W+KERB)>BEACHD)){c.stuckT+=dt; /* v96: en grava honda no se rescata: se queda atascado */if(c.stuckT>1.2){c.stuckT=0;c.recover=1.0;c.recSteer=Math.sign(diff)||1;c.recN=(c.recN||0)+1;
     // comisarios: tras varios intentos fallidos devuelven el coche a pista (pierde tiempo)
     if(c.recN>=(c.surf==="gravel"?1:c.off?2:4)){c.recN=0;const j=c.idx,sg=Math.sign(c.lat)||1;c.x=tr.xs[j]+tr.nx[j]*sg*(W-20);c.y=tr.ys[j]+tr.ny[j]*sg*(W-20);c.a=tr.ang[j];c.vx=0;c.vy=0;c.r=0;c.recover=2.5;c.recSteer=0;if(R.fx)R.events.push({type:'marshal',car:c});}}}
   else{c.stuckT=0;if(Math.abs(vf)>90)c.recN=0;}
@@ -1525,7 +1542,7 @@ function pitControl(R,c,dt){
     // los mecánicos colocan el coche en su sitio
     {const bi=((Math.round(boxD(c.slot))%N)+N)%N,bx=tr.xs[bi]+tr.nx[bi]*tr.pitSide*PIT_BOX,by=tr.ys[bi]+tr.ny[bi]*tr.pitSide*PIT_BOX,k=Math.min(1,4*dt);
      c.x+=(bx-c.x)*k;c.y+=(by-c.y)*k;c.a+=angNorm(tr.ang[bi]-c.a)*k;}
-    if(c.pitT<=0&&R.liveQ){c.qLaps=0;if(c.bot){const w=R.meanWet||0;c.nextCompound=w>0.62?'W':w>0.2?'I':'S';}}
+    if(c.pitT<=0&&R.liveQ){c.qLaps=0;if(c.bot){c.nextCompound=qComp(R,0);}}
     /* v70: suelta segura (bots): el mecánico no suelta el coche si viene otro por el carril del pit lane justo detrás (antes salían todos a la vez y se juntaban en la primera curva) */
     if(c.pitT<=0&&c.bot&&!R.liveQ){const bd0=boxD(c.slot);for(const o of R.cars){if(o===c||(o.pit!=='in'&&o.pit!=='out'))continue;const od=dOf(tr,o.idx),dd=bd0-od;if(dd>-3&&dd<16){c.pitT=0.05;break;}}}
     if(c.pitT<=0){c.compound=c.nextCompound;c.wear=takeSet(R,c);c.tt=COMPOUNDS[c.compound].wet?58:80; /* v54: mantas térmicas (antes salían a 50/68 °C, −7 % de agarre: el undercut casi nunca salía) */c.tts=[c.tt,c.tt,c.tt,c.tt];c.tws=[c.wear,c.wear,c.wear,c.wear];c.grain=0;c.punct=false;doRepairs(R,c);if(c.swapNow&&c.crew){c.swapNow=false;setDriver(R,c,1-c.drv);}if(c.wheelOff!=null)c.wheelOff=null;c.fuel=Math.min(TANK,c.fuel+c.fuelAdd);c.stops++;c.lastStopLap=c.lap;c.pittedThisLap=true;c.pit='out';
@@ -1588,7 +1605,7 @@ function physics(R,c,dt){
   if(R.steerMode==='sim'){physicsSim(R,c,dt/2);physicsSim(R,c,dt/2);return;}
   const fx=Math.cos(c.a),fy=Math.sin(c.a);
   let vf=c.vx*fx+c.vy*fy,vl=-c.vx*fy+c.vy*fx;
-  const sp0=Math.abs(vf),S=SURF[c.surf],Amax=A_LAT*tyreGrip(c)*wingAero(c,sp0)*S.grip*(1-0.15*c.dWing)*(1-0.12*c.dSusp)*(c.punct?0.55:1);
+  const sp0=Math.abs(vf),S=SURF[c.surf],Amax=A_LAT*tyreGrip(c)*wingAero(c,sp0)*surfG(R,c)*(1-0.15*c.dWing)*(1-0.12*c.dSusp)*(c.punct?0.55:1);
   const massF=1+0.28*c.fuel/TANK;
   const aeroBoost=1+0.035*c.slip+(c.drsOpen?0.05:0)+(c.kersOn?0.025:0);
   const vmax=VMAX*aeroBoost*(0.96+0.08*c.gearS)*(c.isPlayer?1:c.skill)*(1.035-0.07*(c.wing==null?0.5:c.wing))*(1-0.05*c.dWing)*(1-0.1*c.dRear)*(c.punct?0.75:1);
@@ -1651,10 +1668,10 @@ function physicsSim(R,c,dt){
   const P=PWR*(c.cf?c.cf.pwr:1)*skillP*hot*EM.p*(c.eng<0.25?0.94:1)*(1+(c.kersOn?KERSP:0))*(c.dRear>0?1-0.12*c.dRear:1)*(c.punct?0.7:1);
   const vTop=c.wheelOff!=null?230:VMAX*(0.93+0.12*c.gearS)*1.05;           // limitador según desarrollo (sin una rueda, el coche se arrastra: ~125 km/h como mucho)
   let ax=0,drive=0,brk=0,revStop=false;
-  const tracCap=TRAC*G*(1.12-0.24*c.gearS)*Math.min(1,tyreGrip(c)*S.grip*1.15)/massF; // tracción "de serie" (bots y control de tracción del jugador)
+  const sG=surfG(R,c),tracCap=TRAC*G*(1.12-0.24*c.gearS)*Math.min(1,tyreGrip(c)*sG*1.15)/massF; // tracción "de serie" (bots y control de tracción del jugador)
   if(thr>0){
     // v44: el jugador pide toda la fuerza del motor (en marchas cortas, más de la que agarran las ruedas: si sobra, patinan)
-    if(vf>=-1){drive=thr*Math.min(pl?3.2*G:TRAC*G*(1.12-0.24*c.gearS)*Math.min(1,tyreGrip(c)*S.grip*1.15),P/Math.max(v,40))/massF;if(vf>vTop)drive=0;}
+    if(vf>=-1){drive=thr*Math.min(pl?3.2*G:TRAC*G*(1.12-0.24*c.gearS)*Math.min(1,tyreGrip(c)*sG*1.15),P/Math.max(v,40))/massF;if(vf>vTop)drive=0;if(c.beachP&&c.surf==='gravel'&&v<60&&Math.abs(c.lat)-(W+KERB)>BEACHD)drive*=BEACHDR;} /* v96: grava honda a poca velocidad: las ruedas se hunden y apenas empujan */
     else{revStop=true;ax+=0.8*brakeMax(c,v)*thr;} // yendo marcha atrás, acelerar frena hasta parar
   }
   if(c.dGear>0.3&&thr>0.5&&v>60&&!(c.gearCut>R.t)&&Math.random()<dt*0.6*c.dGear)c.gearCut=R.t+0.1+0.25*c.dGear; /* v72: caja tocada: cambios que no entran */
@@ -1673,6 +1690,7 @@ function physicsSim(R,c,dt){
   // superficie fuera de pista
   // grava: frena fuerte a velocidad, pero a ~20 km/h se puede salir rodando; hierba: casi no frena, lo que falta es agarre (se desliza)
   if(c.surf==='gravel'&&v>40)resist+=0.45*G*Math.sign(vf);
+  if(c.beachP&&c.surf==='gravel'&&v<=40&&v>1&&Math.abs(c.lat)-(W+KERB)>BEACHD)resist+=BEACHR*G*Math.sign(vf); /* v96: grava honda a menos de ~22 km/h: el coche se hunde (antes salía rodando siempre a 20 km/h) */
   if(c.wheelOff!=null&&v>5)resist+=WOSCR*G*Math.sign(vf); // el buje roza el suelo (v64: menos; antes con la goma pinchada además apenas pasaba de 25 km/h)
   // reparto de carga: frenando carga delante, acelerando detrás
   let Nf=0.45-0.05*(Math.min(drive,TRAC*G)-brk)/G;Nf=clamp(Nf,0.32,0.58);const Nr=1-Nf;
@@ -2330,6 +2348,7 @@ function stepRace(R,dt){
   const tr=R.tr,N=tr.N,cars=R.cars;
   if(R.liveQ){const L=R.liveQ;L.t+=dt;
     if(!L.flag&&L.t>=L.T){L.flag=true;if(R.fx)R.events.push({type:'qflag'});for(const c of cars)if(c.pit==='service')c.pitT=1e9;}
+    L.tyT=(L.tyT||0)+dt;if(L.tyT>1){L.tyT=0;for(const c of cars)qTyreCheck(R,c);}
     // sin tiempo y con poco margen (por ejemplo, si llueve y las vueltas son lentas): los bots salen ya
     if(!L.flag)for(const c of cars)if(c.bot&&c.pit==='service'&&c.pitT<1e8&&c.pitT>0.5&&!c.bestLap&&L.T-L.t<2.3*L.lap*(1+0.35*(R.meanWet||0)))c.pitT=0.5;
     /* v64: tras la bandera, un coche parado (accidentado, atascado) más de 5 s ya no se espera, y como mucho 1,3 vueltas (antes 2,4: en Spa parecía no acabar nunca) */
@@ -2402,6 +2421,11 @@ function stepRace(R,dt){
     {const wasOff=c.off;c.off=al>W+kw&&!onPit;if(c.off&&!wasOff&&c.bot&&R.phase==='race')confAdd(R,c,-0.04);if(c.off&&!wasOff&&c.bot&&R.cnk&&R.phase==='race'&&!c.dnf){for(const dj of [0,-25]){const q=Math.floor((((c.idx+dj)%N)+N)%N/40);R.cnk[q]=Math.max(CNKMIN,R.cnk[q]-CNKD);}}}
     if(onPit||al<=W)c.surf='asphalt';else if(al<=W+kw)c.surf=tr.corner[c.idx]?'kerb':'asphalt';
     else{const os=tr.outSurf[c.idx],out=Math.sign(c.lat)===tr.outSide[c.idx];c.surf=out&&os&&al<=(os===2?RUNOFF-28:GRAV_OUT)?(os===2?'concrete':'gravel'):'grass';}
+    /* v96: tierra y hierba pegadas a las gomas al volver a la pista: menos agarre que se va limpiando en ~100-150 m */
+    {const vv=Math.hypot(c.vx,c.vy);if((c.surf==='grass'||c.surf==='gravel')&&vv>20)c.tdirt=Math.min(1,(c.tdirt||0)+dt*2.5);else if(c.tdirt)c.tdirt=c.tdirt*Math.exp(-vv*dt/TDIRTL)<0.01?0:c.tdirt*Math.exp(-vv*dt/TDIRTL);
+    /* v96: atascado en la grava: si se para dentro de la grava (lejos del borde), el fondo del coche se apoya en las piedras y no sale (como en la realidad). Solo con daños activados */
+    if(c.surf!=='gravel')c.beachP=null;else if(c.beachP==null)c.beachP=BEACH&&R.damage&&R.mode==='race'&&Math.random()<BEACHP; /* en cada entrada a la grava, solo a veces (BEACHP) el coche se hunde; si no, sale rodando despacio. Sin esto se atascaban 2,4 coches por carrera con tiempo variable */
+    if(BEACH&&c.beachP&&R.damage&&R.mode==='race'&&R.phase==='race'&&c.surf==='gravel'&&!c.dnf&&!c.pit&&!c.finished&&al-(W+KERB)>BEACHD&&vv<BEACHV){c.beachT=(c.beachT||0)+dt;if(c.beachT>1.2){c.dnf=true;c.dnfReason='Atascado en la grava';c.beached=true;c.vx=c.vy=0;scTrigger(R,c);if(R.fx)R.events.push({type:'beached',car:c});}}else if(c.beachT)c.beachT=0;}
     // límites de pista (jugador): solo cuenta si sale con las cuatro ruedas Y gana tiempo respecto a lo posible por dentro de la pista
     if(c.isPlayer&&!c.bot&&R.mode==='race'&&!c.pit){
       if(al>W+kw+HW&&!c.limX&&Math.hypot(c.vx,c.vy)>150)c.limX={p:c.prog,t:R.t,i:c.idx};
@@ -4487,6 +4511,7 @@ function fxFrame(dt){
     else if(ev.type==='teamorder_me'&&!attract){flash('Órdenes de equipo','Deja pasar a '+ev.to.name,2.6);radioSay(ev.to.name+' es más rápido. Déjale pasar, por favor.','tome',30,true);}
     else if(ev.type==='teamorder_ok'&&!attract){radioSay('Gracias. Buen trabajo de equipo.','took',30,true);}
     else if(ev.type==='teamorder_no'&&!attract){radioSay('No has dejado pasar a '+ev.to.name+'. Lo hablaremos después de la carrera.','tono',30,true);}
+    else if(ev.type==='beached'&&!attract){if(ev.car===R.player){flash('Atascado en la grava','Se acabó la carrera',3);radioSay('Te has quedado atascado en la grava. El coche no sale: se acabó la carrera.','beachme',5,true);}else if(nearMe(ev.car))radioSay(ev.car.name+' se ha quedado atascado en la grava. Fuera de carrera.','beach'+ev.car.id,30);}
     else if(ev.type==='nervous'&&!attract&&nearMe(ev.car)){radioSay(ev.car.name+' está nervioso: lleva varios errores y ha perdido puestos. Apriétale, puede fallar.','cfn'+ev.car.id,60);}
     else if(ev.type==='confident'&&!attract&&nearMe(ev.car)){radioSay(ev.car.name+' va lanzado y con mucha confianza. Cuidado con él.','cfc'+ev.car.id,60);}
     else if(ev.type==='verdict'&&!attract&&!(ev.car.isPlayer||ev.victim.isPlayer)&&ev.pen){rcShow(ev.pen+' s para '+ev.car.name+' por provocar un toque con '+ev.victim.name+(ev.rep?' (reincidente)':''));}

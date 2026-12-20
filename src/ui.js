@@ -1961,6 +1961,7 @@ function fxFrame(dt){
     else if(ev.type==='teamorder_me'&&!attract){flash('Órdenes de equipo','Deja pasar a '+ev.to.name,2.6);radioSay(ev.to.name+' es más rápido. Déjale pasar, por favor.','tome',30,true);}
     else if(ev.type==='teamorder_ok'&&!attract){radioSay('Gracias. Buen trabajo de equipo.','took',30,true);}
     else if(ev.type==='teamorder_no'&&!attract){radioSay('No has dejado pasar a '+ev.to.name+'. Lo hablaremos después de la carrera.','tono',30,true);}
+    else if(ev.type==='beached'&&!attract){if(ev.car===R.player){flash('Atascado en la grava','Se acabó la carrera',3);radioSay('Te has quedado atascado en la grava. El coche no sale: se acabó la carrera.','beachme',5,true);}else if(nearMe(ev.car))radioSay(ev.car.name+' se ha quedado atascado en la grava. Fuera de carrera.','beach'+ev.car.id,30);}
     else if(ev.type==='nervous'&&!attract&&nearMe(ev.car)){radioSay(ev.car.name+' está nervioso: lleva varios errores y ha perdido puestos. Apriétale, puede fallar.','cfn'+ev.car.id,60);}
     else if(ev.type==='confident'&&!attract&&nearMe(ev.car)){radioSay(ev.car.name+' va lanzado y con mucha confianza. Cuidado con él.','cfc'+ev.car.id,60);}
     else if(ev.type==='verdict'&&!attract&&!(ev.car.isPlayer||ev.victim.isPlayer)&&ev.pen){rcShow(ev.pen+' s para '+ev.car.name+' por provocar un toque con '+ev.victim.name+(ev.rep?' (reincidente)':''));}
