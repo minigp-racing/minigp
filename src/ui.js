@@ -773,7 +773,8 @@ function openSettings(){
   $('steerSeg').innerHTML=segHtml('settings','steer',OPT.steer);$('steerAdjMenu').innerHTML=steerAdjHtml();$('engSnd').innerHTML=engSoundHtml();
   $('sndOpts').innerHTML=`<span class="fl">Ingeniero por radio</span>${segHtml('settings','voice',OPT.voice)}<span class="fl">Cuánto habla</span>${segHtml('settings','radioLvl',[[0,'Solo lo importante'],[1,'Normal']])}<span class="fl">Voz del ingeniero</span>${voiceSelect()}<span class="fl">Sonido general</span>${segHtml('settings','snd',[[1,'Activado'],[0,'Silencio']])}<span class="fl">Vibración (móvil)</span>${segHtml('settings','vib',[[1,'Suave'],[2,'Fuerte'],[0,'No']])}<div class="hint">En pianos, hierba y grava, bloqueos, patinaje y golpes. En iPhone el navegador no permite vibrar.</div>`;
   $('viewOpts').innerHTML=`<span class="fl">Calidad</span>${segHtml('settings','gfx',[['auto','Automática'],['hi','Bonita'],['lo','Fluida']])}<div class="hint">Automática se adapta a tu equipo para que vaya fluido. Elige Fluida en equipos modestos.</div><span class="fl">Cámara</span>${segHtml('settings','view',[['tilt','En perspectiva'],['top','Desde arriba'],['rot','Detrás del coche']])}${document.body.classList.contains('touch')?'<span class="fl">Zoom</span>'+segHtml('settings','mzoom',[[2,'Cerca'],[1,'Normal'],[0,'Lejos']]):''}
-    <details class="fold"><summary>Más opciones<small>escenas, repeticiones, fantasma</small></summary><div style="padding:6px 0"><span class="fl">Presentación de la parrilla</span>${segHtml('settings','gridShow',[[1,'Sí'],[0,'No']])}<span class="fl">Ceremonia del podio</span>${segHtml('settings','podium',[[1,'Sí'],[0,'No']])}<span class="fl">Cámara de las repeticiones</span>${segHtml('settings','tvcam',[[1,'De televisión'],[0,'Detrás del coche']])}<span class="fl">Fantasma en clasificación</span>${segHtml('settings','ghost',[[1,'Sí'],[0,'No']])}<span class="fl">Fantasma en carrera</span>${segHtml('settings','ghostRace',[[1,'Sí'],[0,'No']])}<span class="fl">Mostrar fps</span>${segHtml('settings','perf',[[0,'No'],[1,'Sí']])}</div></details>`;
+    <details class="fold"><summary>Más opciones<small>escenas, repeticiones, fantasma</small></summary><div style="padding:6px 0"><span class="fl">Presentación de la parrilla</span>${segHtml('settings','gridShow',[[1,'Sí'],[0,'No']])}<span class="fl">Ceremonia del podio</span>${segHtml('settings','podium',[[1,'Sí'],[0,'No']])}<span class="fl">Cámara de las repeticiones</span>${segHtml('settings','tvcam',[[1,'De televisión'],[0,'Detrás del coche']])}<span class="fl">Fantasma en clasificación</span>${segHtml('settings','ghost',[[1,'Sí'],[0,'No']])}<span class="fl">Fantasma en carrera</span>${segHtml('settings','ghostRace',[[1,'Sí'],[0,'No']])}<span class="fl">Mostrar fps</span>${segHtml('settings','perf',[[0,'No'],[1,'Sí']])}<span class="fl">Circuitos guardados</span><div class="hint" id="tsInfo">…</div><button class="btn2" id="tsWipe" style="display:none">Borrar circuitos guardados</button></div></details>`;
+  {const show=()=>tileSets().then(L=>{const el=$('tsInfo');if(!el)return;el.textContent=L.length?L.length+(L.length===1?' circuito':' circuitos')+' listos para cargar al instante ('+Math.round(L.reduce((a,m)=>a+m.bytes,0)/1e6)+' MB).':'Ninguno todavía. Cada circuito que corras se guarda para cargar al instante la próxima vez.';$('tsWipe').style.display=L.length?'':'none';}).catch(()=>{const el=$('tsInfo');if(el)el.textContent='Este navegador no permite guardarlos (¿modo privado?).';});show();$('tsWipe').onclick=()=>tileWipe().then(show);}
   $('driveOpts').innerHTML=`<span class="fl">DRS</span>${segHtml('settings','drsAuto',[[0,'Manual (tecla F o KERS/DRS)'],[1,'Automático']])}<span class="fl">Aviso de la curva siguiente</span>${segHtml('settings','cornerHint',[[1,'Primeras vueltas'],[2,'Siempre'],[0,'No']])}`;
   $('engPick').onclick=engWavPick;if($('engDel'))$('engDel').onclick=()=>{try{localStorage.removeItem(ENGWAV_KEY);}catch(e){}settings.engMode='synth';saveSettings();engSampleStop();openSettings();};
   if($('voiceSel')){$('voiceSel').onchange=e=>{settings.voiceName=e.target.value;saveSettings();};$('voiceTry').onclick=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Box, box. Ponemos medios y salimos por delante de Ortega.');u.lang='es-ES';u.rate=1.06;const v=pickVoice();if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}};}
@@ -1244,7 +1245,7 @@ function teamLogo(name,c1,c2,size){
 }
 const LOGOIMG={};
 function logoImg(c){const ov=logoOvr(c.teamName||c.name),k=(c.teamName||c.name)+c.color+c.color2+(ov?'|'+ov.s+ov.e:'');let im=LOGOIMG[k];
-  if(!im){im=new Image();im.onload=()=>clearTiles();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(carLogo(c,64).replace('class="logo" ',''));LOGOIMG[k]=im;}
+  if(!im){im=new Image();im.onload=()=>tileDropTeams();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(carLogo(c,64).replace('class="logo" ',''));LOGOIMG[k]=im;}
   return im.complete&&im.naturalWidth?im:null;}
 function carLogo(c,size){return teamLogo(c.teamName||c.name,c.color,c.color2,size||14);}
 
@@ -1847,7 +1848,7 @@ function setupFeedback(){const b=$('fbCopy');if(!b)return;$('fbTxt').value='';$(
     const ok=()=>{$('fbHint').textContent='Copiado. Pégalo donde quieras.';};
     try{navigator.clipboard.writeText(t).then(ok,()=>{$('fbTxt').value=t;$('fbTxt').select();$('fbHint').textContent='Selecciona el texto y cópialo.';});}catch(e){$('fbTxt').value=t;$('fbTxt').select();}};}
 function tileDrop(v){if(v.c.close)v.c.close();else if(!v.busy&&tileFree.length<24)tileFree.push(v.c);}
-function clearTiles(){TILES.forEach(tileDrop);TILES.clear();STORE.clear();TL.gen++;TL.queue=null;TL.n=0;TL.ready.forEach(b=>b.close());TL.ready.clear();}
+function clearTiles(){TILES.forEach(tileDrop);TILES.clear();STORE.clear();TL.gen++;TL.queue=null;TL.n=0;TL.rest=null;TL.fresh=0;TL.ids.clear();TL.ready.forEach(b=>b.close());TL.ready.clear();}
 function hazardAhead(p){ // el coche más cercano por delante que está parado/lento dentro de la pista
   const tr=R.tr,sp=tr.sp;let best=null;
   for(const o of R.cars){if(o===p||o.pit||o.finished||o.gone)continue;const v=Math.hypot(o.vx,o.vy);if(v>140&&!o.dnf)continue;if(Math.abs(o.lat)>W+KERB+12)continue;
@@ -2709,13 +2710,13 @@ function drawUnderside(c){
   [[13.4,-5.5],[13.4,5.5],[-11,-5.4],[-11,5.4]].forEach(([x,y],i)=>{if(c.wOff&&c.wOff[i]||c.wheelOff===i)return;ctx.fillStyle='#0a0a0a';ctx.fillRect(x-2.4,y-1.3,4.8,2.6);});
 }
 /* v66: coche 3D. Forma del f2002 de som-natalino (CC0, solo la geometría, sin su pintura) con librea propia y halo,
-   renderizada con three.js (MIT, se carga de internet solo si se elige este estilo) a sprites vistos desde arriba.
+   renderizada con three.js (MIT, incluida en lib/) a sprites vistos desde arriba.
    Daños: se quitan los triángulos del alerón; ruedas delanteras aparte para que giren. Sin conexión: coche realista dibujado. */
 const C3={st:0,T:null,ren:null,sc:null,cam:null,parts:null,mat:{},geo:{},spr:{},whl:{},fr:-1,n:0,ms:0};
 const C3Z0=-2.4,C3Z1=2.95,C3L=(C3Z1-C3Z0)/2,C3CZ=(C3Z1+C3Z0)/2,C3W=C3L*DH/DW,C3K=DW/(2*C3L),C3S=8;
 const C3WH=[[0.84,1.75],[-0.84,1.75],[0.84,-1.81],[-0.84,-1.81]]; /* centro de cada rueda (x, z en m): 0 del. izq., 1 del. dcha., 2 tras. izq., 3 tras. dcha. */
 function c3Load(){if(C3.st)return;C3.st=1;
-  Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'),fetch('img/car3d.json').then(r=>{if(!r.ok)throw new Error('car3d.json '+r.status);return r.json();})])
+  Promise.all([import('./lib/three.module.min.js'),fetch('img/car3d.json').then(r=>{if(!r.ok)throw new Error('car3d.json '+r.status);return r.json();})])
     .then(([T,J])=>{C3.T=T;c3Init(J);C3.st=2;}).catch(e=>{C3.st=-1;console.warn('Coche 3D no disponible:',e);});}
 function c3Init(J){const T=C3.T;
   const dec=(b,A)=>{const t=atob(b),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return new A(u.buffer);};
@@ -3194,7 +3195,32 @@ let TS=2,TMAX=64;const TILE=512,TILES=new Map();let tileOwner=null,tileFree=[];
 /* v97: el suelo del circuito se prepara ENTERO antes de salir (barra de carga) y se guarda comprimido (STORE: JPEG por baldosa); conduciendo solo se
    descomprime en segundo plano lo que viene (tileAhead). Antes se fabricaba en marcha, 15-20 baldosas por segundo: fotogramas de 30-50 ms = trompicones.
    Se reutiliza entre clasificación y carrera. TL.atlas: miniatura de cada baldosa por si alguna no llega a tiempo. */
-const STORE=new Map(),TL={gen:0,queue:null,n:0,fly:0,dec:0,total:0,atlas:null,ready:new Map()};
+const STORE=new Map(),TL={gen:0,queue:null,n:0,fly:0,dec:0,total:0,atlas:null,ready:new Map(),ids:new Map(),rest:null,fresh:0,tsig:''};
+/* ---------- v99: circuitos guardados en el dispositivo (IndexedDB 'minigp_tiles') ----------
+   Al acabar de preparar un circuito se guarda (JPEG por baldosa + miniaturas); la próxima vez, aunque se cierre el juego, se lee en vez de pintarse.
+   La clave lleva el circuito, la hora (sombras), la cámara, la nitidez y una huella del CÓDIGO que pinta el suelo: si una versión cambia el dibujo, se rehace sola.
+   Las baldosas con cosas de los equipos (garajes, nombres, motorhomes: tileTeam) NO se guardan: dependen de la parrilla y se pintan cada vez. */
+const TDB={p:null};
+function tileHash(t){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}return (a>>>0).toString(36)+(b>>>0).toString(36);}
+let TSIG=null;function tileSig(){if(!TSIG)TSIG=tileHash('1|'+TILE+[drawStatic,drawBoards,drawEnv,drawDecoStatic,drawForest,drawStandsReal,decoFor,forestFor,gfxFor,b3Init,b3Track,b3Sun,b3Bake,b3Merge,sunVec,texSet,themeOf,treeKind,realOf,buildTrack].map(String).join('')+JSON.stringify([BIOMES,TRACK_BIOME,REALTEX]));return TSIG;}
+function tileOpen(){if(!TDB.p)TDB.p=new Promise((ok,no)=>{const q=indexedDB.open('minigp_tiles',1);q.onupgradeneeded=()=>{q.result.createObjectStore('sets',{keyPath:'k'});q.result.createObjectStore('meta',{keyPath:'k'});};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);q.onblocked=()=>no(new Error('bloqueada'));});return TDB.p;}
+const idb=q=>new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);}),idbTx=t=>new Promise((ok,no)=>{t.oncomplete=ok;t.onabort=t.onerror=()=>no(t.error);});
+async function tileRestore(k,gen){const db=await tileOpen(),e=await idb(db.transaction('sets').objectStore('sets').get(k));if(!e||gen!==TL.gen||TL.rest!=='wait')return;
+  const at=await createImageBitmap(e.atlas);if(gen!==TL.gen||TL.rest!=='wait')return;tileAtlas().drawImage(at,0,0);at.close();TL.n=e.n;for(const [key,id,blob] of e.tiles){STORE.set(key,{id,blob});if(id>=0)TL.ids.set(key,id);}
+  TL.saved=k;const t=db.transaction('meta','readwrite'),m=await idb(t.objectStore('meta').get(k));if(m){m.used=Date.now();t.objectStore('meta').put(m);}}
+async function tileSaveSet(k,name){const tiles=[];let bytes=0;for(const [key,e] of STORE)if(e.blob&&!e.team){tiles.push([key,e.id,e.blob]);bytes+=e.blob.size;}if(!tiles.length)return;
+  const n=TL.n,atlas=await new Promise(ok=>TL.atlas.toBlob(ok,'image/jpeg',0.85));if(!atlas)return; /* todo se copia al empezar: aunque salgas al menú, el guardado termina */const db=await tileOpen(),keep=document.body.classList.contains('touch')?4:8,sig=tileSig();
+  const metas=(await idb(db.transaction('meta').objectStore('meta').getAll())).filter(m=>m.k!==k).sort((a,b)=>b.used-a.used),drop=metas.filter((m,i)=>m.sig!==sig||i>=keep-1);
+  const del=async L=>{if(!L.length)return;const t=db.transaction(['sets','meta'],'readwrite');for(const m of L){t.objectStore('sets').delete(m.k);t.objectStore('meta').delete(m.k);}await idbTx(t);};
+  const put=()=>{const t=db.transaction(['sets','meta'],'readwrite');t.objectStore('sets').put({k,n,atlas,tiles});t.objectStore('meta').put({k,sig,name,bytes,used:Date.now()});return idbTx(t);};
+  await del(drop);try{await put();}catch(e){ /* sin sitio: fuera los más antiguos y otra vez */await del(metas.filter(m=>!drop.includes(m)).slice(1));await put();}}
+async function tileSets(){const db=await tileOpen();return idb(db.transaction('meta').objectStore('meta').getAll());}
+async function tileWipe(){const db=await tileOpen(),t=db.transaction(['sets','meta'],'readwrite');t.objectStore('sets').clear();t.objectStore('meta').clear();await idbTx(t);}
+function tileAtlas(){if(!TL.atlas){TL.atlas=document.createElement('canvas');TL.atlas.width=TL.atlas.height=2048;}return TL.atlas.getContext('2d');}
+/* ¿se ve en esta baldosa algo que depende de los equipos de la parrilla? */
+function tileTeam(G,tr,tx,ty){if(!G.teamPts){usePit(tr);const L=[];for(let d=-(PITL+8);d<=PITL+8;d+=3){const i=((d%tr.N)+tr.N)%tr.N,l=tr.pitSide*(RUNOFF+20);L.push([tr.xs[i]+tr.nx[i]*l,tr.ys[i]+tr.ny[i]*l,105]);}for(const h of decoFor(tr).homes)L.push([h.x,h.y,120]);G.teamPts=L;}
+  const x0=tx*TILE,y0=ty*TILE;return G.teamPts.some(([x,y,q])=>{const dx=Math.max(x0-x,0,x-x0-TILE),dy=Math.max(y0-y,0,y-y0-TILE);return dx*dx+dy*dy<q*q;});}
+function tileDropTeams(){if(!R)return;for(const [k,e] of STORE)if(e.team){STORE.delete(k);const v=TILES.get(k);if(v){TILES.delete(k);tileDrop(v);}const b=TL.ready.get(k);if(b){b.close();TL.ready.delete(k);}}TL.queue=null;}
 function tilePlan(tr){const set=new Map(),N=tr.N,tilt=settings.view==='tilt'&&settings.cine!==0,rot=settings.view==='rot',mz=[1,1.4,1.8][settings.mzoom==null?2:settings.mzoom]||1.8,
     base=COMPACT?clamp(Math.min(VW,VH)/640*1.45,0.5,2.2)*0.8*mz:clamp(Math.min(VW,VH)/640*1.45,0.7,2.2),land=COMPACT&&!PORTRAIT,i0=N-220;
   for(let q=0;q<N;q+=7){const i=(i0+q)%N;let v=0;for(let b=0;b<=60;b+=20)v=Math.max(v,Math.min(VMAX,tr.vLimS?tr.vLimS[(i-b+N)%N]:VMAX)); /* velocidad probable aquí: manda el zoom */
@@ -3208,11 +3234,14 @@ function tileEnc(c,cb){if(ENC.w===null){ENC.w=[];try{if(typeof OffscreenCanvas!=
     for(let k=0;k<3;k++){const w=new Worker(u);w.onmessage=e=>{const f=ENC.cb.get(e.data.id);ENC.cb.delete(e.data.id);if(f)f(e.data.b);};ENC.w.push(w);}}}catch(e){ENC.w=[];}}
   if(!ENC.w.length){c.toBlob(cb,'image/jpeg',0.9);return;}
   createImageBitmap(c).then(b=>{const id=++ENC.n;ENC.cb.set(id,cb);ENC.w[id%ENC.w.length].postMessage({id,b},[b]);}).catch(()=>c.toBlob(cb,'image/jpeg',0.9));}
-function tileSave(key,v){const gen=TL.gen;if(TL.n<1024){if(!TL.atlas){TL.atlas=document.createElement('canvas');TL.atlas.width=TL.atlas.height=2048;}const id=TL.n++;TL.atlas.getContext('2d').drawImage(v.c,(id%32)*64,(id>>5)*64,64,64);STORE.set(key,{id,blob:null});}else STORE.set(key,{id:-1,blob:null});
-  v.busy=true;TL.fly++;tileEnc(v.c,b=>{TL.fly--;v.busy=false;if(gen!==TL.gen)return;if(!b){STORE.delete(key);return;}const e=STORE.get(key);if(e)e.blob=b;if(TILES.get(key)===v&&TILES.size>TMAX*0.7){TILES.delete(key);tileDrop(v);}});}
+function tileSave(key,v,team){const gen=TL.gen,e0={id:-1,blob:null,team};if(TL.ids.has(key)||TL.n<1024){const id=TL.ids.has(key)?TL.ids.get(key):TL.n++;TL.ids.set(key,id);tileAtlas().drawImage(v.c,(id%32)*64,(id>>5)*64,64,64);e0.id=id;}STORE.set(key,e0);if(!team)TL.fresh++;
+  v.busy=true;TL.fly++;tileEnc(v.c,b=>{TL.fly--;v.busy=false;if(gen!==TL.gen)return;if(!b){if(STORE.get(key)===e0)STORE.delete(key);return;}e0.blob=b;if(TILES.get(key)===v&&TILES.size>TMAX*0.7){TILES.delete(key);tileDrop(v);}});}
 /* prepara baldosas durante 'ms' milisegundos; devuelve true al acabar */
-function tilePrep(G,tr,ms){if(!TL.queue){TL.queue=tilePlan(tr);TL.total=TL.queue.length;TL.qi=0;}
-  const t0=performance.now(),gen=TL.gen;while(TL.qi<TL.total&&performance.now()-t0<ms&&TL.fly<10){const [tx,ty]=TL.queue[TL.qi],key=tx+','+ty;if(!STORE.has(key)){tileGet(G,tr,tx,ty,true);if(gen!==TL.gen)return false;tileSave(key,TILES.get(key));}TL.qi++;}
+function tilePrep(G,tr,ms){
+  if(TL.rest==null){TL.rest='wait';const gen=TL.gen,end=()=>{if(gen===TL.gen&&TL.rest==='wait')TL.rest='ok';};tileRestore(tileOwner,gen).then(end,e=>{console.warn('circuitos guardados:',e);end();});setTimeout(end,4000);}
+  if(TL.rest==='wait')return false;
+  if(!TL.queue){TL.queue=tilePlan(tr);TL.total=TL.queue.length;TL.qi=0;}
+  const t0=performance.now(),gen=TL.gen;while(TL.qi<TL.total&&performance.now()-t0<ms&&TL.fly<10){const [tx,ty]=TL.queue[TL.qi],key=tx+','+ty;if(!STORE.has(key)){const team=tileTeam(G,tr,tx,ty);if(team&&ui.prep!=null){TL.qi++;continue;} /* en la previa aún no están los coches de esta carrera */tileGet(G,tr,tx,ty,true);if(gen!==TL.gen||!TL.queue)return false;tileSave(key,TILES.get(key),team);}TL.qi++;}
   return TL.qi>=TL.total&&TL.fly===0;}
 function tileDecode(key){const e=STORE.get(key);if(!e||!e.blob||e.dec||TL.ready.has(key)||TILES.has(key)||TL.dec>=8)return;e.dec=true;TL.dec++;const gen=TL.gen;
   createImageBitmap(e.blob).then(b=>{TL.dec--;e.dec=false;if(gen!==TL.gen){b.close();return;}if(TILES.has(key)||TL.ready.has(key)){b.close();return;}TL.ready.set(key,b);}).catch(()=>{TL.dec--;e.dec=false;e.blob=null;STORE.delete(key);});}
@@ -3220,15 +3249,23 @@ function tileDecode(key){const e=STORE.get(key);if(!e||!e.blob||e.dec||TL.ready.
 function tileUp(key){const b=TL.ready.get(key);if(!b)return null;TL.ready.delete(key);const n=Math.round(TILE*TS),c=tileFree.pop()||document.createElement('canvas');if(c.width!==n){c.width=c.height=n;}const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.drawImage(b,0,0,n,n); /* el lienzo reutilizado conserva la transformación de la baldosa anterior */b.close();TILES.set(key,{c,used:performance.now()});tileTrim();return c;}
 function tileTrim(){while(TILES.size>TMAX){let ok=null,ou=1e18;for(const [k,v] of TILES)if(!v.busy&&v.used<ou){ou=v.used;ok=k;}if(ok==null)return;const v=TILES.get(ok);TILES.delete(ok);tileDrop(v);}}
 /* pantalla de carga: para la sesión hasta tener el circuito listo (como mucho 25 s; lo que falte se hace sobre la marcha) */
-function loadStart(){if(!R||attract)return;ui.load={t0:performance.now()};TL.queue=null; /* se vuelve a planear; lo ya preparado se aprovecha */let el=$('loadScr');if(!el){el=document.createElement('div');el.id='loadScr';el.style.cssText='position:fixed;inset:0;z-index:60;background:#0c0d10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;font-family:system-ui,sans-serif';document.body.appendChild(el);}
+function loadStart(){if(!R||attract)return;ui.prep=null;ui.load={t0:performance.now()};TL.queue=null; /* se vuelve a planear; lo ya preparado se aprovecha */
+  {const p=R.player,sg=R.cars.map(c=>c.team+c.color+c.color2+c.teamName+JSON.stringify(logoOvr(c.teamName||c.name))).sort().join('|')+'#'+(p?p.slot:'');if(sg!==TL.tsig){tileDropTeams();TL.tsig=sg;}for(const c of R.cars)try{logoImg(c);}catch(e){}}
+  let el=$('loadScr');if(!el){el=document.createElement('div');el.id='loadScr';el.style.cssText='position:fixed;inset:0;z-index:60;background:#0c0d10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;font-family:system-ui,sans-serif';document.body.appendChild(el);}
   el.innerHTML='<div style="opacity:.9">'+trackSvg(R.tr.ti,260,170)+'</div><div style="font-size:22px;font-weight:800">'+esc(R.tr.name)+'</div><div style="width:min(320px,70vw);height:4px;background:#2a2d34"><div id="loadBar" style="height:100%;width:0;background:var(--acc,#e10600)"></div></div><div style="font-size:13px;opacity:.6">Preparando el circuito</div>';el.style.display='flex';}
-function loadStep(){const L=ui.load,el=performance.now()-L.t0,tr=R.tr,G=gfxFor(tr);tileOwn(tr);texSet(tr);b3On(tr);
-  const wait=el<6000&&(C3.st===1||Object.keys(PATR).length<Object.keys(REALTEX).length);if(!wait||TL.queue){if(tilePrep(G,tr,28)||el>25000){ui.load=null;$('loadScr').style.display='none';return;}}
-  const b=$('loadBar');if(b)b.style.width=Math.round(100*(TL.total?TL.qi/TL.total:0))+'%';}
-function tileOwn(tr){const k=tr.ti+(attract&&ui.prep==null?'a':'')+(settings.tod||'day');if(tileOwner!==k){clearTiles();tileOwner=k;tileFree=[];const tch=document.body.classList.contains('touch');TMAX=tch?28:70;TS=gfxQ()==='lo'?1.5:gfxQ()==='hi'?2:1.75;}}
+function loadStep(){const L=ui.load,el=performance.now()-L.t0,tr=R.tr;if(!C3.st)c3Load();texSet(tr);
+  const wait=el<8000&&(C3.st===1||!texReady()||Object.values(LOGOIMG).some(m=>!m.complete));
+  if(!wait||TL.queue){const G=gfxFor(tr);b3On(tr);tileOwn(tr);
+    if(L.warm||tilePrep(G,tr,28)||el>25000){ /* listo: antes de quitar la pantalla, a la gráfica lo que se va a ver en la salida */
+      if(!L.warm){L.warm=performance.now();if(TL.fresh>0&&TL.qi>=TL.total&&texReady()&&B3.st===2&&!tr.photo){TL.fresh=0;tileSaveSet(tileOwner,tr.name).catch(e=>console.warn('no se pudo guardar el circuito:',e));}}
+      const z=Math.max(0.6,(cam.z||1.5)*0.75),hw=VW/2/z,hh=VH/2/z;let miss=0;for(let y=Math.floor((cam.y-hh)/TILE);y<=Math.floor((cam.y+hh)/TILE);y++)for(let x=Math.floor((cam.x-hw)/TILE);x<=Math.floor((cam.x+hw)/TILE);x++){const k=x+','+y;if(TILES.has(k)||tileUp(k)||!STORE.has(k))continue;miss++;tileDecode(k);}
+      if(!miss||performance.now()-L.warm>2000){ui.load=null;$('loadScr').style.display='none';}return;}}
+  const b=$('loadBar');if(b)b.style.width=Math.round(100*(TL.total&&TL.queue?TL.qi/TL.total:0))+'%';}
+function texReady(){return Object.keys(REALTEX).every(k=>PATR[k]);}
+function tileOwn(tr){const ts=gfxQ()==='lo'?1.5:gfxQ()==='hi'?2:1.75,tod=settings.tod||'day',k=(attract&&ui.prep==null?'a|':'')+tr.name+'|'+(tod==='d2n'?'day':tod)+'|'+ts+'|'+(camMode==='rot'?'rot':b3Obl()?'obl':'top')+'|'+(C3.st===-1?'2d':'3d')+'|'+tileSig();if(tileOwner!==k){clearTiles();tileOwner=k;TS=ts;tileFree=[];TMAX=document.body.classList.contains('touch')?28:70;}}
 /* en la pantalla de estrategia (antes de salir) ya se va preparando el circuito, sin dibujar la carrera de fondo */
-function prepIdle(){if(!EV||R&&!attract||$('prerace').classList.contains('hidden')){ui.prep=null;return false;}if(ui.prep!==EV.track){ui.prep=EV.track;}
-  const tr=buildTrack(EV.track),G=gfxFor(tr);tileOwn(tr);texSet(tr);b3On(tr);ui.prepT=(ui.prepT||0)+1;if(C3.st!==1&&Object.keys(PATR).length>=Object.keys(REALTEX).length)tilePrep(G,tr,16);return true;}
+function prepIdle(){if(!EV||R&&!attract||$('prerace').classList.contains('hidden')){if(ui.prep!=null){ui.prep=null;if(R)usePit(R.tr);}return false;}ui.prep=EV.track;
+  const tr=buildTrack(EV.track);usePit(tr);const G=gfxFor(tr);if(!C3.st)c3Load();texSet(tr);if(C3.st!==1&&texReady()){b3On(tr);tileOwn(tr);tilePrep(G,tr,16);}return true;}
 /* v66: medidor de rendimiento (Ajustes → Imagen): qué se ha preparado en cada fotograma */
 const PERF={f:{tiles:0,tileMs:0,spr:0,sprMs:0,sim:0,ren:0},hist:[],spikes:0,worst:null,t0:0,fps:60,lastDt:0.016};
 /* ---------- v69: circuito en 3D horneado ----------
@@ -3262,7 +3299,7 @@ function b3Merge(T,list){let n=0;for(const g of list){const q=g.index?g.toNonInd
   for(const g0 of list){const g=g0.index?g0.toNonIndexed():g0;if(!g.attributes.normal)g.computeVertexNormals();pos.set(g.attributes.position.array,o);nor.set(g.attributes.normal.array,o);o+=g.attributes.position.array.length;}
   const G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(pos,3));G.setAttribute('normal',new T.BufferAttribute(nor,3));return G;}
 /* edificios del circuito (una vez por circuito): naves de cubierta plana y casas con tejado a dos aguas */
-function b3Track(tr){const T=B3.T;for(const m of B3.bld){B3.sc.remove(m);m.traverse(o=>{if(o.geometry)o.geometry.dispose();});} /* v75: los edificios son grupos (antes fallaba al cambiar de circuito) */B3.bld=[];B3.tr=tr;
+function b3Track(tr){usePit(tr);const T=B3.T;for(const m of B3.bld){B3.sc.remove(m);m.traverse(o=>{if(o.geometry)o.geometry.dispose();});} /* v75: los edificios son grupos (antes fallaba al cambiar de circuito) */B3.bld=[];B3.tr=tr;
   const E=tr.env||{bld:[]},wall=new T.MeshStandardMaterial({color:0xd9d2c4,roughness:0.9}),mats={};
   for(const b of E.bld){const col=ROOF_COL[b.c]||'#888888';const rm=mats[col]||(mats[col]=new T.MeshStandardMaterial({color:new T.Color(col),roughness:b.ind?0.6:0.85,metalness:b.ind?0.25:0}));
     const grp=new T.Group();const H=b.ind?62:36;
@@ -4633,6 +4670,8 @@ for(const k in TEXDATA)realTex(k);
 if(sget('minigp_welcomed',0))openMenu();else openWelcome(); // primera visita: bienvenida con controles
 startAttract();
 requestAnimationFrame(frame);
+/* v99: jugar sin conexión (sw.js): guarda el juego y sus archivos; con red siempre se abre la última versión */
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sin conexión no disponible:',e)));
 </script>
 </body>
 </html>
